@@ -21,7 +21,7 @@ iteration that isn't `done`. Each iteration lists what "done" means; `/verify` a
 **Done when:** all six scripts pass; the screenshot shows an empty window titled
 AgentMob; hooks in `.claude/` run without errors.
 
-## Iteration 1 — Sessions with real terminals  · status: todo
+## Iteration 1 — Sessions with real terminals  · status: done
 - Add a repo (folder picker). Create a session on a new or existing worktree.
 - Tile with agent pane + shell pane, both xterm.js ↔ node-pty ↔ tmux on the
   `agentmob` socket, cwd = worktree, `PORT` and `AGENTMOB_SESSION_ID` exported.
@@ -78,5 +78,6 @@ replaces the first; other sessions are unaffected.
 
 ## Later (not scheduled)
 Packaging a signed `.app` (electron-builder) · `npm audit` picomatch ReDoS in dev
-tooling (re-check when a fixed version ships) · Notifications for waiting sessions · PR/CI status via `gh` · worktree removal + storage
+tooling (re-check when a fixed version ships) · pty output flow control
+(pause node-pty when the renderer falls behind) · Notifications for waiting sessions · PR/CI status via `gh` · worktree removal + storage
 cleanup · command palette · Copilot CLI hooks if supported.

@@ -27,6 +27,9 @@ see "Harness evolution" below.
 - Tests: Vitest (unit), Playwright `_electron` (e2e smoke + screenshots). e2e launches
   the project dir (`e2e/helpers.ts` › `launchApp`), not `out/main/index.js`. Electron 45
   can't read `webPreferences` back: assert security flags by their effects.
+  Terminal text in e2e: `paneFlatText()` in `e2e/helpers.ts` (DOM `.xterm-rows`, soft
+  wraps undone). tmux runs with `smcup@:rmcup@` so xterm.js keeps scrollback.
+- Verify with `npm run verify` (stops at first failure; `--from <step>` to resume).
 
 ## Architecture rules
 - `src/main/` owns everything privileged: pty/tmux, git, filesystem, web views, the

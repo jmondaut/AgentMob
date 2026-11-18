@@ -3,6 +3,67 @@
 /** Command-line switch main uses to hand the app version to the sandboxed preload. */
 export const APP_VERSION_ARG = "--agentmob-app-version=";
 
+export type AgentKind = "claude" | "copilot" | "codex" | "shell";
+export type PaneKind = "agent" | "shell";
+
+export const AGENT_LABELS: Readonly<Record<AgentKind, string>> = {
+  claude: "Claude Code",
+  copilot: "Copilot",
+  codex: "Codex",
+  shell: "Shell",
+};
+
+/** A git repository the user added (its main worktree). */
+export interface Repo {
+  readonly path: string;
+  readonly name: string;
+}
+
+/** One entry of `git worktree list --porcelain`. */
+export interface Worktree {
+  readonly path: string;
+  readonly head: string | null;
+  /** Short branch name (`feature/x`), null when detached or bare. */
+  readonly branch: string | null;
+  readonly bare: boolean;
+  readonly detached: boolean;
+  readonly locked: boolean;
+  readonly prunable: boolean;
+}
+
+/** One session = one worktree + agent pane + shell pane + preview. */
+export interface Session {
+  readonly id: string;
+  readonly repoPath: string;
+  readonly worktreePath: string;
+  /** Branch name, or a short HEAD description when detached. */
+  readonly branch: string;
+  readonly slot: number;
+  readonly port: number;
+  readonly agent: AgentKind;
+  readonly visible: boolean;
+}
+
+export interface AppState {
+  readonly repos: readonly Repo[];
+  readonly sessions: readonly Session[];
+}
+
+export type CreateSessionRequest =
+  | { readonly kind: "new-branch"; readonly repoPath: string; readonly branch: string; readonly agent: AgentKind }
+  | { readonly kind: "existing"; readonly repoPath: string; readonly worktreePath: string; readonly agent: AgentKind };
+
+export type Result<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: string };
+
+export interface TerminalOpenRequest {
+  readonly sessionId: string;
+  readonly pane: PaneKind;
+  readonly cols: number;
+  readonly rows: number;
+}
+
+export type Unsubscribe = () => void;
+
 /** The API the preload script exposes as `window.agentmob`. Small and typed on purpose. */
 export interface AgentmobApi {
   readonly platform: string;
@@ -10,16 +71,25 @@ export interface AgentmobApi {
     readonly app: string;
     readonly electron: string;
   };
-}
-
-/**
- * One session = one worktree + agent pane + shell pane + preview (CLAUDE.md).
- * Filled in by iteration 1.
- */
-export interface Session {
-  readonly id: string;
-  readonly worktreePath: string;
-  readonly branch: string;
-  readonly slot: number;
-  readonly port: number;
+  readonly state: {
+    get(): Promise<AppState>;
+    onChanged(cb: (state: AppState) => void): Unsubscribe;
+  };
+  readonly repos: {
+    /** Opens the folder picker; adds the chosen repo. `null` = cancelled. */
+    add(): Promise<Result<Repo> | null>;
+    worktrees(repoPath: string): Promise<Result<Worktree[]>>;
+  };
+  readonly sessions: {
+    create(req: CreateSessionRequest): Promise<Result<Session>>;
+  };
+  readonly terminals: {
+    /** Attaches a terminal to a session pane; resolves to a terminal id. */
+    open(req: TerminalOpenRequest): Promise<Result<string>>;
+    write(termId: string, data: string): void;
+    resize(termId: string, cols: number, rows: number): void;
+    close(termId: string): void;
+    onData(cb: (termId: string, data: string) => void): Unsubscribe;
+    onExit(cb: (termId: string, exitCode: number) => void): Unsubscribe;
+  };
 }

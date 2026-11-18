@@ -1,0 +1,110 @@
+import { useEffect, useRef, useState } from "react";
+import { Terminal } from "@xterm/xterm";
+import { FitAddon } from "@xterm/addon-fit";
+import { WebLinksAddon } from "@xterm/addon-web-links";
+import "@xterm/xterm/css/xterm.css";
+import type { PaneKind } from "@shared/types";
+import { claimTerminal, initTerminalBus } from "./terminalBus";
+
+interface Props {
+  readonly sessionId: string;
+  readonly pane: PaneKind;
+}
+
+const THEME = {
+  background: "#16181d",
+  foreground: "#d7dae0",
+  cursor: "#d7dae0",
+  selectionBackground: "#3a3f4b",
+};
+
+/** One xterm.js terminal attached (through main) to a session pane's tmux session. */
+export function TerminalPane({ sessionId, pane }: Props) {
+  const host = useRef<HTMLDivElement>(null);
+  const [status, setStatus] = useState<"connecting" | "live" | "exited" | "error">("connecting");
+  const [error, setError] = useState("");
+  const [generation, setGeneration] = useState(0);
+
+  useEffect(() => {
+    const el = host.current;
+    if (!el) return;
+    initTerminalBus();
+    const api = window.agentmob.terminals;
+    const term = new Terminal({
+      fontFamily: 'Menlo, "SF Mono", Monaco, monospace',
+      fontSize: 12,
+      scrollback: 10_000,
+      theme: THEME,
+      allowProposedApi: false,
+    });
+    const fit = new FitAddon();
+    term.loadAddon(fit);
+    // Link handling lands with the preview pane (iteration 5); until then a click
+    // does nothing rather than trying a (denied) window.open.
+    term.loadAddon(new WebLinksAddon(() => undefined));
+    term.open(el);
+    fit.fit();
+
+    let termId: string | null = null;
+    let release: (() => void) | null = null;
+    let disposed = false;
+
+    const input = term.onData((d) => {
+      if (termId) api.write(termId, d);
+    });
+    const resize = new ResizeObserver(() => {
+      if (el.clientWidth === 0 || el.clientHeight === 0) return;
+      fit.fit();
+      if (termId) api.resize(termId, term.cols, term.rows);
+    });
+    resize.observe(el);
+
+    void api.open({ sessionId, pane, cols: Math.max(2, term.cols), rows: Math.max(2, term.rows) }).then((res) => {
+      if (!res.ok) {
+        setStatus("error");
+        setError(res.error);
+        return;
+      }
+      if (disposed) {
+        api.close(res.value);
+        return;
+      }
+      termId = res.value;
+      release = claimTerminal(
+        res.value,
+        (data) => term.write(data),
+        () => setStatus("exited"),
+      );
+      setStatus("live");
+      api.resize(res.value, term.cols, term.rows);
+    });
+
+    return () => {
+      disposed = true;
+      resize.disconnect();
+      input.dispose();
+      release?.();
+      if (termId) api.close(termId);
+      term.dispose();
+    };
+  }, [sessionId, pane, generation]);
+
+  const restart = () => {
+    setStatus("connecting");
+    setGeneration((g) => g + 1);
+  };
+
+  return (
+    <div className={`pane pane-${pane}`} data-testid={`pane-${pane}`} data-status={status}>
+      <div className="pane-term" ref={host} />
+      {(status === "error" || status === "exited") && (
+        <div className="pane-error">
+          {status === "error" ? `Couldn't attach: ${error}` : "The shell in this pane exited."}{" "}
+          <button type="button" onClick={restart} data-testid="pane-restart">
+            Start a new shell
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -9,7 +9,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  await ctx?.close();
+  await ctx?.close(true);
 });
 
 test("window opens, titled AgentMob, with the app root", async () => {
@@ -45,7 +45,7 @@ test("renderer sees only the typed window.agentmob API, no Node", async () => {
       electronApi: typeof w["electron"],
     };
   });
-  expect(seen.keys).toEqual(["platform", "versions"]);
+  expect(seen.keys).toEqual(["platform", "repos", "sessions", "state", "terminals", "versions"]);
   expect(seen.electron).toMatch(/^\d+\.\d+\.\d+/);
   expect(seen.app).toBe("0.0.0");
   expect(seen.frozen).toBe(true);

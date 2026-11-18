@@ -17,11 +17,12 @@ wrong (logged in `.artifacts/harness-log.jsonl`).
 | `PostToolUseFailure` → `friction-log.mjs` | hook | Logs failed tool calls for the retro |
 | `Stop` → `stop-gate.mjs` | hook | If `src/` changed, typecheck + unit tests must pass before Claude stops |
 | `scripts/check-security.mjs` | script | Whole-tree scan for the same security rules (used by `/verify`) |
+| `scripts/verify.mjs` (`npm run verify`) | script | All verification steps in order, stops at the first failure, `--from <step>` to resume, always kills the `agentmob-test` tmux server |
 | `scripts/check-hooks.mjs` | script | Hook self-test: sample payloads → expected allow/block exit codes (used by `/verify`, `/harness-retro`) |
 | `scripts/check-dev.mjs` | script | `npm run dev` comes up and Electron stays up without errors (used by `/verify`) |
 | `scripts/check-native.mjs` | script | node-pty spawns under Electron's runtime (first step of `test:e2e`) |
 | `/iterate` | skill | Plan → build → verify → retro → commit for one roadmap iteration |
-| `/verify` | skill | Typecheck, lint, security scan, hook self-test, unit, dev launch, e2e + read screenshots |
+| `/verify` | skill | Runs `scripts/verify.mjs`, then reads every screenshot against SPEC §3 and the iteration's "Done when" |
 | `/harness-retro` | skill | Turns logged friction into hook / skill / agent / context changes (model-invocable so `/iterate` can run it; still waits for the user's OK) |
 | `electron-security-reviewer` | agent | Independent review of windows, views, preload, IPC, pop-ups |
 | `e2e-verifier` | agent | Independent check of an iteration's "Done when" with evidence |
@@ -43,3 +44,9 @@ wrong (logged in `.artifacts/harness-log.jsonl`).
   launches the app and asserts security flags — because each cost a failed attempt.
 - v1 — iter-00 — `/harness-retro` no longer `disable-model-invocation` — because
   `/iterate` step 4 tells Claude to run it and it couldn't.
+- v2 — iter-01 — `scripts/verify.mjs` + `npm run verify`; `/verify` now runs it —
+  because a hand-chained `set -e` verify in the agent shell let a lint failure
+  scroll past.
+- v2 — iter-01 — CLAUDE.md › Tests: read xterm text via `.xterm-rows` and
+  `paneFlatText` (narrow panes wrap); tmux must stay off the alternate screen —
+  because both cost a failed e2e run.

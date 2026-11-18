@@ -1,0 +1,52 @@
+// Thin git wrappers (execFile, no shell). Parsing lives in core/worktrees.ts.
+import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
+import type { Worktree } from "@shared/types";
+import { parseWorktreePorcelain } from "./core/worktrees";
+import { gitEnv } from "./core/tmux";
+import { findExecutable, searchDirs } from "./which";
+
+const GIT = findExecutable("git", searchDirs(process.env.PATH));
+
+export class GitError extends Error {}
+
+export function git(cwd: string, args: string[], timeoutMs = 15_000): Promise<string> {
+  return new Promise((resolve, reject) => {
+    execFile(GIT, args, { cwd, timeout: timeoutMs, maxBuffer: 32 * 1024 * 1024, env: gitEnv(process.env) }, (error, stdout, stderr) => {
+      if (error) reject(new GitError((stderr || error.message).trim()));
+      else resolve(stdout);
+    });
+  });
+}
+
+export async function listWorktrees(repoPath: string): Promise<Worktree[]> {
+  return parseWorktreePorcelain(await git(repoPath, ["worktree", "list", "--porcelain"]));
+}
+
+/** The main worktree of whatever repo `dir` belongs to (works from a linked worktree too). */
+export async function mainWorktreeOf(dir: string): Promise<string> {
+  if (!existsSync(dir)) throw new GitError(`${dir} doesn't exist`);
+  await git(dir, ["rev-parse", "--git-dir"]).catch(() => {
+    throw new GitError(`${dir} is not inside a git repository`);
+  });
+  const first = (await listWorktrees(dir))[0];
+  if (!first || first.bare) throw new GitError("bare repositories aren't supported — add one of its worktrees' repos instead");
+  return first.path;
+}
+
+export async function branchExists(repoPath: string, branch: string): Promise<boolean> {
+  try {
+    await git(repoPath, ["show-ref", "--verify", "--quiet", `refs/heads/${branch}`]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** `git worktree add` for `branch` at `path`: checks it out if it exists, else creates it from HEAD. */
+export async function addWorktree(repoPath: string, path: string, branch: string): Promise<void> {
+  const args = (await branchExists(repoPath, branch))
+    ? ["worktree", "add", "--", path, branch]
+    : ["worktree", "add", "-b", branch, "--", path];
+  await git(repoPath, args, 60_000);
+}

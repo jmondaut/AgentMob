@@ -1,0 +1,78 @@
+// Runtime validation of IPC payloads. Types say what the renderer *should* send;
+// these functions check what it *did* send before main acts on it.
+import type { AgentKind, CreateSessionRequest, PaneKind, Repo, Result, Session, TerminalOpenRequest } from "@shared/types";
+
+const AGENTS: readonly AgentKind[] = ["claude", "copilot", "codex", "shell"];
+const PANES: readonly PaneKind[] = ["agent", "shell"];
+const MAX_PATH = 4096;
+
+const ok = <T>(value: T): Result<T> => ({ ok: true, value });
+const err = <T>(error: string): Result<T> => ({ ok: false, error });
+
+function isRecord(x: unknown): x is Record<string, unknown> {
+  return typeof x === "object" && x !== null && !Array.isArray(x);
+}
+
+export function isAbsolutePath(x: unknown): x is string {
+  return typeof x === "string" && x.length > 1 && x.length <= MAX_PATH && x.startsWith("/") && !x.includes("\0");
+}
+
+export function isTermId(x: unknown): x is string {
+  return typeof x === "string" && /^t[0-9]{1,9}$/.test(x);
+}
+
+export function isTermSize(cols: unknown, rows: unknown): boolean {
+  const ok1 = (n: unknown) => typeof n === "number" && Number.isInteger(n) && n >= 2 && n <= 1000;
+  return ok1(cols) && ok1(rows);
+}
+
+export function parseCreateSession(x: unknown): Result<CreateSessionRequest> {
+  if (!isRecord(x)) return err("request must be an object");
+  const { kind, repoPath, agent } = x;
+  if (!isAbsolutePath(repoPath)) return err("repoPath must be an absolute path");
+  if (typeof agent !== "string" || !AGENTS.includes(agent as AgentKind)) return err("unknown agent");
+  if (kind === "new-branch") {
+    if (typeof x.branch !== "string" || x.branch.length > 200) return err("branch must be a string");
+    return ok({ kind, repoPath, branch: x.branch, agent: agent as AgentKind });
+  }
+  if (kind === "existing") {
+    if (!isAbsolutePath(x.worktreePath)) return err("worktreePath must be an absolute path");
+    return ok({ kind, repoPath, worktreePath: x.worktreePath, agent: agent as AgentKind });
+  }
+  return err("unknown request kind");
+}
+
+export function parseTerminalOpen(x: unknown): Result<TerminalOpenRequest> {
+  if (!isRecord(x)) return err("request must be an object");
+  const { sessionId, pane, cols, rows } = x;
+  if (typeof sessionId !== "string" || !/^[0-9a-f]{10}$/.test(sessionId)) return err("bad sessionId");
+  if (typeof pane !== "string" || !PANES.includes(pane as PaneKind)) return err("bad pane");
+  if (!isTermSize(cols, rows)) return err("bad size");
+  return ok({ sessionId, pane: pane as PaneKind, cols: cols as number, rows: rows as number });
+}
+
+/** Drops malformed entries from a loaded state.json (hand-edited or from an old version). */
+export function sanitizeStoredState(raw: unknown): { repos: Repo[]; sessions: Session[] } {
+  const r = isRecord(raw) ? raw : {};
+  const repos = (Array.isArray(r.repos) ? r.repos : []).filter(
+    (x): x is Repo => isRecord(x) && isAbsolutePath(x.path) && typeof x.name === "string",
+  );
+  const known = new Set(repos.map((x) => x.path));
+  const seen = new Set<string>();
+  const sessions = (Array.isArray(r.sessions) ? r.sessions : []).filter((x): x is Session => {
+    if (!isRecord(x)) return false;
+    const valid =
+      typeof x.id === "string" && /^[0-9a-f]{10}$/.test(x.id) &&
+      isAbsolutePath(x.repoPath) && known.has(x.repoPath) &&
+      isAbsolutePath(x.worktreePath) &&
+      typeof x.branch === "string" &&
+      Number.isInteger(x.slot) && (x.slot as number) >= 0 &&
+      Number.isInteger(x.port) && (x.port as number) > 0 && (x.port as number) < 65536 &&
+      typeof x.agent === "string" && AGENTS.includes(x.agent as AgentKind) &&
+      typeof x.visible === "boolean" &&
+      !seen.has(x.id);
+    if (valid) seen.add(x.id as string);
+    return valid;
+  });
+  return { repos, sessions };
+}

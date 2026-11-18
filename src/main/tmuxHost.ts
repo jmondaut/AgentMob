@@ -1,0 +1,73 @@
+// tmux process glue: finds the binary, writes AgentMob's config, runs one-shot
+// commands and spawns attach clients through node-pty. Always `-L <socket>`.
+import { execFile } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import * as pty from "node-pty";
+import {
+  attachArgs,
+  captureHistoryArgs,
+  clientEnv,
+  hasSessionArgs,
+  TMUX_CONFIG,
+  tmuxSocketName,
+  type AttachSpec,
+} from "./core/tmux";
+import { findExecutable, searchDirs } from "./which";
+
+export class TmuxHost {
+  readonly socket: string;
+  readonly configPath: string;
+  readonly bin: string;
+  /** PATH for the tmux server: apps launched from Finder get a minimal PATH. */
+  private readonly path: string;
+
+  /** `socketOverride`: dev/test only (index.ts passes it only when unpackaged). */
+  constructor(userDataDir: string, socketOverride: string | undefined, env: NodeJS.ProcessEnv = process.env) {
+    this.socket = tmuxSocketName(socketOverride);
+    const dirs = searchDirs(env.PATH);
+    this.path = dirs.join(":");
+    this.bin = findExecutable("tmux", dirs);
+    mkdirSync(userDataDir, { recursive: true });
+    this.configPath = join(userDataDir, "tmux.conf");
+    writeFileSync(this.configPath, TMUX_CONFIG);
+  }
+
+  /** Re-applies the config to a server started by an older AgentMob run. */
+  async reloadConfigIfRunning(): Promise<void> {
+    await this.run(["-L", this.socket, "source-file", this.configPath]).catch(() => undefined);
+  }
+
+  async hasSession(name: string): Promise<boolean> {
+    return this.run(hasSessionArgs(this.socket, name)).then(() => true, () => false);
+  }
+
+  async captureHistory(name: string): Promise<string> {
+    return this.run(captureHistoryArgs(this.socket, name)).catch(() => "");
+  }
+
+  attach(spec: Omit<AttachSpec, "socket" | "configPath">, cols: number, rows: number): pty.IPty {
+    const args = attachArgs({ ...spec, socket: this.socket, configPath: this.configPath });
+    return pty.spawn(this.bin, args, {
+      name: "xterm-256color",
+      cols,
+      rows,
+      cwd: spec.cwd,
+      env: this.env(),
+    });
+  }
+
+  private env(): Record<string, string> {
+    return clientEnv({ ...process.env, PATH: this.path });
+  }
+
+  private run(args: string[]): Promise<string> {
+    if (!args.includes("-L")) throw new Error("tmux commands must name AgentMob's socket");
+    return new Promise((resolve, reject) => {
+      execFile(this.bin, args, { env: this.env(), timeout: 10_000, maxBuffer: 64 * 1024 * 1024 }, (error, stdout) => {
+        if (error) reject(error);
+        else resolve(stdout);
+      });
+    });
+  }
+}

@@ -3,6 +3,11 @@ import { pathToFileURL } from "node:url";
 import { app, BrowserWindow, type WebContents } from "electron";
 import { isAppUrl } from "./core/navigation";
 import { APP_VERSION_ARG } from "@shared/types";
+import { registerIpc } from "./ipc";
+import { Sessions } from "./sessions";
+import { Store } from "./store";
+import { Terminals } from "./terminals";
+import { TmuxHost } from "./tmuxHost";
 
 // Dev/test-only overrides. A packaged app ignores them, so an env var can never
 // point the window (and its preload API) at another origin or profile.
@@ -17,7 +22,14 @@ const rendererEntryUrl = devServerUrl
   ? devServerUrl
   : pathToFileURL(join(__dirname, "../renderer/index.html")).href;
 
-function createMainWindow(): BrowserWindow {
+// Pane command override for e2e (a plain bash instead of the user's shell + rc files).
+const paneCommand = devOverrides && process.env.AGENTMOB_SHELL
+  ? process.env.AGENTMOB_SHELL.split(/\s+/).filter(Boolean)
+  : undefined;
+
+let mainWindow: BrowserWindow | null = null;
+
+function createMainWindow(terminals: Terminals): BrowserWindow {
   const win = new BrowserWindow({
     title: "AgentMob",
     width: 1400,
@@ -41,7 +53,15 @@ function createMainWindow(): BrowserWindow {
   // Keep "AgentMob" even if the page changes its <title>.
   win.on("page-title-updated", (event) => event.preventDefault());
 
+  // Closing the window detaches its terminal clients; tmux sessions keep running.
+  const contents = win.webContents;
+  win.on("closed", () => {
+    terminals.closeAll(contents);
+    if (mainWindow === win) mainWindow = null;
+  });
+
   void win.loadURL(rendererEntryUrl);
+  mainWindow = win;
   return win;
 }
 
@@ -63,11 +83,20 @@ app.on("web-contents-created", (_event, contents) => {
   keepOnAppUrl(contents);
 });
 
-void app.whenReady().then(() => {
-  createMainWindow();
+void app.whenReady().then(async () => {
+  const userData = app.getPath("userData");
+  const tmux = new TmuxHost(userData, devOverrides ? process.env.AGENTMOB_TMUX_SOCKET : undefined);
+  await tmux.reloadConfigIfRunning();
+  const sessions = new Sessions(new Store(userData));
+  const terminals = new Terminals(tmux, paneCommand);
+  registerIpc({ getWindow: () => mainWindow, rendererEntryUrl, sessions, terminals });
+  void sessions.refreshBranches();
+
+  createMainWindow(terminals);
   app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createMainWindow();
+    if (BrowserWindow.getAllWindows().length === 0) createMainWindow(terminals);
   });
+  app.on("before-quit", () => terminals.closeAll());
 });
 
 app.on("window-all-closed", () => {
