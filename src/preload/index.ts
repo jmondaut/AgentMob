@@ -33,6 +33,8 @@ const api: AgentmobApi = {
   }),
   sessions: Object.freeze({
     create: (req) => ipcRenderer.invoke(IPC.sessionsCreate, req),
+    setVisible: (sessionId, visible) => ipcRenderer.invoke(IPC.sessionsSetVisible, sessionId, visible),
+    launch: (sessionId, agent) => ipcRenderer.invoke(IPC.sessionsLaunch, sessionId, agent),
   }),
   terminals: Object.freeze({
     open: (req) => ipcRenderer.invoke(IPC.termOpen, req),

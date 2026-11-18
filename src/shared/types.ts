@@ -5,6 +5,8 @@ export const APP_VERSION_ARG = "--agentmob-app-version=";
 
 export type AgentKind = "claude" | "copilot" | "codex" | "shell";
 export type PaneKind = "agent" | "shell";
+export type LaunchableAgent = Exclude<AgentKind, "shell">;
+export const LAUNCHABLE_AGENTS: readonly LaunchableAgent[] = ["claude", "copilot", "codex"];
 
 export const AGENT_LABELS: Readonly<Record<AgentKind, string>> = {
   claude: "Claude Code",
@@ -42,6 +44,8 @@ export interface Session {
   readonly port: number;
   readonly agent: AgentKind;
   readonly visible: boolean;
+  /** When the tile was last shown (ms epoch); picks which tile to hide past 4. */
+  readonly shownAt: number;
 }
 
 export interface AppState {
@@ -82,6 +86,9 @@ export interface AgentmobApi {
   };
   readonly sessions: {
     create(req: CreateSessionRequest): Promise<Result<Session>>;
+    setVisible(sessionId: string, visible: boolean): Promise<Result<null>>;
+    /** Types the agent's launch command into the session's agent pane. */
+    launch(sessionId: string, agent: LaunchableAgent): Promise<Result<null>>;
   };
   readonly terminals: {
     /** Attaches a terminal to a session pane; resolves to a terminal id. */

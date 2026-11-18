@@ -56,6 +56,36 @@ export function attachArgs(spec: AttachSpec): string[] {
   return args;
 }
 
+/** Same as attachArgs but detached: creates the session without a client (`-d`). */
+export function detachedArgs(spec: AttachSpec): string[] {
+  const args = attachArgs(spec);
+  const i = args.indexOf("-A");
+  args.splice(i, 1, "-d");
+  return args;
+}
+
+/** Types `text` literally, then presses Enter, in the session's active pane. */
+export function sendKeysArgs(socket: string, sessionName: string, text: string): string[][] {
+  const target = `=${sessionName}:`;
+  return [
+    ["-L", socket, "send-keys", "-t", target, "-l", "--", text],
+    ["-L", socket, "send-keys", "-t", target, "Enter"],
+  ];
+}
+
+/** The foreground command of a session's active pane (e.g. `bash`, `node`). */
+export function paneCommandArgs(socket: string, sessionName: string): string[] {
+  return ["-L", socket, "display-message", "-p", "-t", `=${sessionName}:`, "#{pane_current_command}"];
+}
+
+const SHELLS = new Set(["bash", "zsh", "sh", "fish", "dash", "ksh", "tcsh", "csh", "nu", "elvish", "login"]);
+
+/** True when the pane is sitting at a shell prompt (nothing else in the foreground). */
+export function isShellCommand(command: string): boolean {
+  const name = command.trim().replace(/^-/, "").split("/").pop() ?? "";
+  return SHELLS.has(name);
+}
+
 /** History above the visible screen, with escape sequences, joined wrapped lines. */
 export function captureHistoryArgs(socket: string, sessionName: string): string[] {
   return ["-L", socket, "capture-pane", "-p", "-e", "-J", "-S", "-", "-E", "-1", "-t", `=${sessionName}:`];

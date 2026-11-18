@@ -6,6 +6,8 @@ export const IPC = {
   reposAdd: "repos:add",
   reposWorktrees: "repos:worktrees",
   sessionsCreate: "sessions:create",
+  sessionsSetVisible: "sessions:set-visible",
+  sessionsLaunch: "sessions:launch",
   termOpen: "term:open",
   termWrite: "term:write",
   termResize: "term:resize",

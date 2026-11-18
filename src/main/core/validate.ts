@@ -59,7 +59,10 @@ export function sanitizeStoredState(raw: unknown): { repos: Repo[]; sessions: Se
   );
   const known = new Set(repos.map((x) => x.path));
   const seen = new Set<string>();
-  const sessions = (Array.isArray(r.sessions) ? r.sessions : []).filter((x): x is Session => {
+  const sessions = (Array.isArray(r.sessions) ? r.sessions : [])
+    // Sessions stored before iteration 2 have no shownAt.
+    .map((x) => (isRecord(x) && x.shownAt === undefined ? { ...x, shownAt: 0 } : x))
+    .filter((x): x is Session => {
     if (!isRecord(x)) return false;
     const valid =
       typeof x.id === "string" && /^[0-9a-f]{10}$/.test(x.id) &&
@@ -70,9 +73,14 @@ export function sanitizeStoredState(raw: unknown): { repos: Repo[]; sessions: Se
       Number.isInteger(x.port) && (x.port as number) > 0 && (x.port as number) < 65536 &&
       typeof x.agent === "string" && AGENTS.includes(x.agent as AgentKind) &&
       typeof x.visible === "boolean" &&
+      typeof x.shownAt === "number" && Number.isFinite(x.shownAt) &&
       !seen.has(x.id);
     if (valid) seen.add(x.id as string);
     return valid;
   });
   return { repos, sessions };
+}
+
+export function isSessionId(x: unknown): x is string {
+  return typeof x === "string" && /^[0-9a-f]{10}$/.test(x);
 }

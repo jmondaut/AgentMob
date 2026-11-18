@@ -49,8 +49,11 @@ export function TerminalPane({ sessionId, pane }: Props) {
     let release: (() => void) | null = null;
     let disposed = false;
 
+    // Keys typed before the attach finishes are queued, not dropped.
+    let queued = "";
     const input = term.onData((d) => {
       if (termId) api.write(termId, d);
+      else if (queued.length < 64 * 1024) queued += d;
     });
     const resize = new ResizeObserver(() => {
       if (el.clientWidth === 0 || el.clientHeight === 0) return;
@@ -77,6 +80,10 @@ export function TerminalPane({ sessionId, pane }: Props) {
       );
       setStatus("live");
       api.resize(res.value, term.cols, term.rows);
+      if (queued) {
+        api.write(res.value, queued);
+        queued = "";
+      }
     });
 
     return () => {

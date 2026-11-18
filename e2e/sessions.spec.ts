@@ -64,17 +64,19 @@ test("add a repo and create two sessions (new branch + existing worktree)", asyn
   await createSession(page, { branch: "feat/one", agent: "claude" });
   await createSession(page, { existing: repo, agent: "copilot" });
 
+  // Adding the repo discovered its main worktree first (slot 0), so the new branch
+  // took slot 1. Tiles are ordered by slot.
   await expect(tiles(page)).toHaveCount(2);
-  await expect(page.getByTestId("tile-header").nth(0)).toHaveText(/Session 1 – Claude Code – feat\/one/);
-  await expect(page.getByTestId("tile-header").nth(1)).toHaveText(/Session 2 – Copilot – main/);
+  await expect(page.getByTestId("tile-header").nth(0)).toHaveText(/Session 1 – Copilot – main/);
+  await expect(page.getByTestId("tile-header").nth(1)).toHaveText(/Session 2 – Claude Code – feat\/one/);
   await expect(page.getByTestId("session-row")).toHaveCount(2);
 });
 
 test("both panes run in the worktree with PORT and AGENTMOB_SESSION_ID", async () => {
   const { page } = ctx;
   const cases = [
-    { branch: "feat/one", cwd: join(repoRoot, "demo-worktrees", "feat-one"), port: "3100" },
-    { branch: "main", cwd: repo, port: "3200" },
+    { branch: "feat/one", cwd: join(repoRoot, "demo-worktrees", "feat-one"), port: "3200" },
+    { branch: "main", cwd: repo, port: "3100" },
   ];
   for (const c of cases) {
     const tile = tileFor(page, c.branch);
@@ -109,7 +111,7 @@ test("quit + relaunch reattaches to the same tmux sessions with scrollback", asy
   const shellAgain = tile.getByTestId("pane-shell");
   await expect(shellAgain).toHaveAttribute("data-status", "live");
   await expect.poll(() => paneFlatText(shellAgain), { timeout: 10_000 }).toContain("line-80");
-  await expect.poll(() => paneFlatText(tile.getByTestId("pane-agent")), { timeout: 10_000 }).toContain("PORT=3100");
+  await expect.poll(() => paneFlatText(tile.getByTestId("pane-agent")), { timeout: 10_000 }).toContain("PORT=3200");
 
   // Scroll the shell pane to the top: the replayed history has the first lines.
   const box = await shellAgain.boundingBox();
@@ -120,5 +122,5 @@ test("quit + relaunch reattaches to the same tmux sessions with scrollback", asy
   await page.screenshot({ path: join(SCREENS, "sessions-reattached.png") });
 
   // The same session still takes input after the reattach.
-  await runInPane(page, tile.getByTestId("pane-agent"), "echo again-$PORT", "again-3100");
+  await runInPane(page, tile.getByTestId("pane-agent"), "echo again-$PORT", "again-3200");
 });

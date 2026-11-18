@@ -19,7 +19,8 @@ export function NewSessionDialog({ repo, sessions, onClose }: Props) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const taken = new Set(sessions.map((s) => s.worktreePath));
+  // Every worktree already has a (maybe hidden) session; adopting one shows it.
+  const taken = new Set(sessions.filter((s) => s.visible).map((s) => s.worktreePath));
   const free = worktrees.filter((w) => !w.bare && !taken.has(w.path));
 
   useEffect(() => {

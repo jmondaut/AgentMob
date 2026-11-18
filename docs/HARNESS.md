@@ -13,7 +13,7 @@ wrong (logged in `.artifacts/harness-log.jsonl`).
 | `docs/ROADMAP.md` | context | Iterations with status + "Done when" criteria |
 | `SessionStart` → `session-start.mjs` | hook | Prints current iteration, progress and pending friction at session start |
 | `PreToolUse` → `guard.mjs` | hook | Blocks edits that break Electron security invariants; blocks `tmux` commands not on an `agentmob*` socket (heredoc bodies and quoted strings count as data unless a shell runs them; `tmux -V` allowed) |
-| `PostToolUse` → `typecheck-on-edit.mjs` | hook | Typechecks after each TS edit, reports errors to Claude |
+| `PostToolUse` → `typecheck-on-edit.mjs` | hook | Typechecks after each TS edit, reports errors to Claude (an identical error list within 2 min is summarised in one line) |
 | `PostToolUseFailure` → `friction-log.mjs` | hook | Logs failed tool calls for the retro |
 | `Stop` → `stop-gate.mjs` | hook | If `src/` changed, typecheck + unit tests must pass before Claude stops |
 | `scripts/check-security.mjs` | script | Whole-tree scan for the same security rules (used by `/verify`) |
@@ -50,3 +50,5 @@ wrong (logged in `.artifacts/harness-log.jsonl`).
 - v2 — iter-01 — CLAUDE.md › Tests: read xterm text via `.xterm-rows` and
   `paneFlatText` (narrow panes wrap); tmux must stay off the alternate screen —
   because both cost a failed e2e run.
+- v3 — iter-02 — typecheck-on-edit: identical error list within 2 min → one-line
+  pointer — because a 6-file batch printed the same preload error 6 times.

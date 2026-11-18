@@ -2,25 +2,41 @@
 // already passed core/validate; this layer checks them against the filesystem/git.
 import { existsSync } from "node:fs";
 import { basename, resolve } from "node:path";
-import type { AppState, CreateSessionRequest, Repo, Result, Session } from "@shared/types";
-import { MAX_VISIBLE_TILES } from "@shared/layout";
-import { portForSlot } from "./core/ports";
-import { branchNameError, nextFreeSlot, sessionIdFor, worktreePathFor } from "./core/sessions";
-import { worktreeLabel } from "./core/worktrees";
+import type { AppState, CreateSessionRequest, LaunchableAgent, Repo, Result, Session } from "@shared/types";
+import { presetCommand } from "./core/presets";
+import { isShellCommand } from "./core/tmux";
+import { branchNameError, sessionIdFor, worktreePathFor } from "./core/sessions";
+import { setVisibility, syncSessions, type DiscoveredRepo } from "./core/sync";
 import { addWorktree, listWorktrees, mainWorktreeOf } from "./git";
+import { paneSpec } from "./panes";
 import type { Store } from "./store";
+import type { TmuxHost } from "./tmuxHost";
 
 const ok = <T>(value: T): Result<T> => ({ ok: true, value });
 const fail = <T>(error: string): Result<T> => ({ ok: false, error });
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
+export interface SessionsDeps {
+  readonly store: Store;
+  readonly tmux: TmuxHost;
+  /** Pane command override (dev/test only). */
+  readonly paneCommand: readonly string[] | undefined;
+  /** Preset command overrides (dev/test only). */
+  readonly presetOverrides: Partial<Record<LaunchableAgent, string>>;
+  readonly now?: () => number;
+}
+
 export class Sessions {
   private readonly listeners = new Set<(s: AppState) => void>();
+  private syncing: Promise<void> | null = null;
+  private readonly now: () => number;
 
-  constructor(private readonly store: Store) {}
+  constructor(private readonly deps: SessionsDeps) {
+    this.now = deps.now ?? Date.now;
+  }
 
   state(): AppState {
-    return this.store.get();
+    return this.deps.store.get();
   }
 
   onChanged(cb: (s: AppState) => void): () => void {
@@ -29,16 +45,17 @@ export class Sessions {
   }
 
   get(id: string): Session | undefined {
-    return this.store.get().sessions.find((s) => s.id === id);
+    return this.deps.store.get().sessions.find((s) => s.id === id);
   }
 
   async addRepo(dir: string): Promise<Result<Repo>> {
     try {
       const path = await mainWorktreeOf(resolve(dir));
-      const existing = this.store.get().repos.find((r) => r.path === path);
+      const existing = this.deps.store.get().repos.find((r) => r.path === path);
       if (existing) return ok(existing);
       const repo: Repo = { path, name: basename(path) };
       this.commit((s) => ({ ...s, repos: [...s.repos, repo] }));
+      await this.sync();
       return ok(repo);
     } catch (e) {
       return fail(message(e));
@@ -54,6 +71,7 @@ export class Sessions {
     }
   }
 
+  /** Creates (new branch) or adopts (existing worktree) a session and shows it. */
   async create(req: CreateSessionRequest): Promise<Result<Session>> {
     if (!this.knownRepo(req.repoPath)) return fail("unknown repo — add it first");
     try {
@@ -66,58 +84,78 @@ export class Sessions {
         await addWorktree(req.repoPath, worktreePath, req.branch);
       } else {
         worktreePath = req.worktreePath;
+        const listed = (await listWorktrees(req.repoPath)).some((w) => w.path === worktreePath && !w.bare);
+        if (!listed) return fail("that worktree doesn't belong to this repo");
       }
-
-      const wt = (await listWorktrees(req.repoPath)).find((w) => w.path === worktreePath);
-      if (!wt || wt.bare) return fail("that worktree doesn't belong to this repo");
-
-      const id = sessionIdFor(wt.path);
-      const current = this.store.get().sessions;
-      const dup = current.find((s) => s.id === id);
-      if (dup) return fail(`Session ${dup.slot + 1} already runs in that worktree`);
-
-      const slot = nextFreeSlot(current.map((s) => s.slot));
-      const session: Session = {
-        id,
-        repoPath: req.repoPath,
-        worktreePath: wt.path,
-        branch: worktreeLabel(wt),
-        slot,
-        port: portForSlot(slot),
-        agent: req.agent,
-        visible: current.filter((s) => s.visible).length < MAX_VISIBLE_TILES,
-      };
-      this.commit((s) => ({ ...s, sessions: [...s.sessions, session] }));
-      return ok(session);
+      await this.sync();
+      const id = sessionIdFor(worktreePath);
+      if (!this.get(id)) return fail("worktree wasn't found after creating it");
+      this.commit((s) => ({
+        ...s,
+        sessions: setVisibility(
+          s.sessions.map((x) => (x.id === id ? { ...x, agent: req.agent } : x)),
+          id,
+          true,
+          this.now(),
+        ),
+      }));
+      const created = this.get(id);
+      return created ? ok(created) : fail("session vanished");
     } catch (e) {
       return fail(message(e));
     }
   }
 
-  /** Refreshes branch labels from git (a branch may have been switched in the shell). */
-  async refreshBranches(): Promise<void> {
-    const { repos, sessions } = this.store.get();
-    const labels = new Map<string, string>();
-    for (const repo of repos) {
-      try {
-        for (const wt of await listWorktrees(repo.path)) labels.set(wt.path, worktreeLabel(wt));
-      } catch {
-        // repo moved or deleted: keep the last known labels
-      }
+  setVisible(id: string, visible: boolean): Result<null> {
+    if (!this.get(id)) return fail("unknown session");
+    this.commit((s) => ({ ...s, sessions: setVisibility(s.sessions, id, visible, this.now()) }));
+    return ok(null);
+  }
+
+  /** Preset: types the agent's command into the agent pane (creating it if needed). */
+  async launch(id: string, agent: LaunchableAgent): Promise<Result<null>> {
+    const session = this.get(id);
+    if (!session) return fail("unknown session");
+    try {
+      const spec = paneSpec(session, "agent", this.deps.paneCommand);
+      await this.deps.tmux.ensureSession(spec);
+      // Only type into a shell prompt — never into an agent or editor already running.
+      const running = await this.deps.tmux.paneCommand(spec.sessionName);
+      if (!isShellCommand(running)) return fail(`"${running}" is already running in the agent pane`);
+      await this.deps.tmux.sendKeys(spec.sessionName, presetCommand(agent, this.deps.presetOverrides));
+      this.commit((s) => ({ ...s, sessions: s.sessions.map((x) => (x.id === id ? { ...x, agent } : x)) }));
+      return ok(null);
+    } catch (e) {
+      return fail(message(e));
     }
-    if (sessions.every((s) => (labels.get(s.worktreePath) ?? s.branch) === s.branch)) return;
-    this.commit((s) => ({
-      ...s,
-      sessions: s.sessions.map((x) => ({ ...x, branch: labels.get(x.worktreePath) ?? x.branch })),
-    }));
+  }
+
+  /** Merges `git worktree list` of every repo into the sessions (SPEC §5). */
+  sync(): Promise<void> {
+    this.syncing ??= this.doSync().finally(() => {
+      this.syncing = null;
+    });
+    return this.syncing;
+  }
+
+  private async doSync(): Promise<void> {
+    const discovered: DiscoveredRepo[] = await Promise.all(
+      this.deps.store.get().repos.map(async (repo) => ({
+        repoPath: repo.path,
+        worktrees: await listWorktrees(repo.path).catch(() => null),
+      })),
+    );
+    // Re-read after the awaits: another change may have landed meanwhile.
+    const { changed, sessions } = syncSessions(this.deps.store.get().sessions, discovered, existsSync);
+    if (changed) this.commit((s) => ({ ...s, sessions }));
   }
 
   private knownRepo(path: string): boolean {
-    return this.store.get().repos.some((r) => r.path === path);
+    return this.deps.store.get().repos.some((r) => r.path === path);
   }
 
   private commit(fn: Parameters<Store["update"]>[0]): void {
-    const next = this.store.update(fn);
+    const next = this.deps.store.update(fn);
     for (const l of this.listeners) l(next);
   }
 }

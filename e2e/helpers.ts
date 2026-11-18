@@ -120,6 +120,7 @@ export async function paneFlatText(pane: Locator): Promise<string> {
 
 /** Types a command line into an xterm pane and waits for `expectText` (wrap-insensitive). */
 export async function runInPane(page: Page, pane: Locator, command: string, expectText: string | RegExp): Promise<void> {
+  await expect(pane).toHaveAttribute("data-status", "live");
   await pane.locator(".xterm").click();
   await page.keyboard.type(command);
   await page.keyboard.press("Enter");

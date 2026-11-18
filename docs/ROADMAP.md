@@ -33,7 +33,7 @@ AgentMob; hooks in `.claude/` run without errors.
 and the session's port; quit + relaunch reattaches with scrollback intact;
 screenshot of 2 tiles.
 
-## Iteration 2 — Sidebar, visibility, focus  · status: todo
+## Iteration 2 — Sidebar, visibility, focus  · status: done
 - Sidebar from `git worktree list --porcelain` (pure parser, unit-tested), periodic
   refresh; worktrees created outside AgentMob appear.
 - Eye toggle (hidden sessions keep running), focus/maximise key, resizable panes,

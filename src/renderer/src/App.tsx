@@ -1,19 +1,45 @@
-import { useState } from "react";
-import { AGENT_LABELS, type Repo } from "@shared/types";
+import { useCallback, useEffect, useState } from "react";
+import type { Repo, Session } from "@shared/types";
 import { gridShape, MAX_VISIBLE_TILES } from "@shared/layout";
 import { NewSessionDialog } from "./NewSessionDialog";
+import { Sidebar } from "./Sidebar";
 import { Tile } from "./Tile";
 import { useAppState } from "./useAppState";
+
+/** Cmd+Enter (SPEC §3 focus mode): one key maximises the focused tile, same key restores. */
+const isFocusKey = (e: KeyboardEvent) => e.key === "Enter" && e.metaKey && !e.shiftKey && !e.altKey && !e.ctrlKey;
 
 export function App() {
   const { versions } = window.agentmob;
   const { state, loaded } = useAppState();
   const [dialogRepo, setDialogRepo] = useState<Repo | null>(null);
   const [notice, setNotice] = useState("");
+  const [focusedId, setFocusedId] = useState<string | null>(null);
+  const [maximizedId, setMaximizedId] = useState<string | null>(null);
 
-  const sessions = [...state.sessions].sort((a, b) => a.slot - b.slot);
-  const visible = sessions.filter((s) => s.visible).slice(0, MAX_VISIBLE_TILES);
-  const shape = gridShape(visible.length);
+  const visible = [...state.sessions]
+    .filter((s) => s.visible)
+    .sort((a, b) => a.slot - b.slot)
+    .slice(0, MAX_VISIBLE_TILES);
+  const maximized = visible.find((s) => s.id === maximizedId) ?? null;
+  const shape = gridShape(maximized ? 1 : visible.length);
+
+  const toggleMaximize = useCallback(
+    (id: string | null) => setMaximizedId((current) => (current ? null : id)),
+    [],
+  );
+
+  // Capture phase so the key never reaches xterm (and never the agent).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!isFocusKey(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      toggleMaximize(focusedId ?? visible[0]?.id ?? null);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [focusedId, visible, toggleMaximize]);
 
   const addRepo = async () => {
     setNotice("");
@@ -21,54 +47,54 @@ export function App() {
     if (res && !res.ok) setNotice(res.error);
   };
 
+  const setVisible = async (s: Session, v: boolean) => {
+    const res = await window.agentmob.sessions.setVisible(s.id, v);
+    if (!res.ok) setNotice(res.error);
+    if (!v && maximizedId === s.id) setMaximizedId(null);
+  };
+
+  const select = (s: Session) => {
+    setFocusedId(s.id);
+    if (!s.visible) void setVisible(s, true);
+  };
+
   return (
     <div className="app" data-testid="app-root">
-      <aside className="sidebar" data-testid="sidebar">
-        <div className="brand">AgentMob</div>
-        <button type="button" className="sidebar-button" onClick={() => void addRepo()} data-testid="add-repo">
-          + Add repo
-        </button>
-        {notice && <p className="sidebar-notice">{notice}</p>}
-
-        {state.repos.map((repo) => (
-          <div className="repo" key={repo.path} data-testid="repo" data-repo={repo.name}>
-            <div className="repo-row">
-              <span className="repo-name" title={repo.path}>
-                {repo.name}
-              </span>
-              <button type="button" className="link-button" onClick={() => setDialogRepo(repo)} data-testid="new-session">
-                + Session
-              </button>
-            </div>
-            {sessions
-              .filter((s) => s.repoPath === repo.path)
-              .map((s) => (
-                <div className="session-row" key={s.id} data-testid="session-row" data-session-id={s.id}>
-                  <span className="session-name">Session {s.slot + 1}</span>
-                  <span className="session-agent">{AGENT_LABELS[s.agent]}</span>
-                  <span className="session-branch" title={s.worktreePath}>
-                    {s.branch}
-                  </span>
-                </div>
-              ))}
-          </div>
-        ))}
-
-        {loaded && state.repos.length === 0 && <p className="empty">No repos yet. Add one to start a session.</p>}
-      </aside>
+      <Sidebar
+        state={state}
+        loaded={loaded}
+        notice={notice}
+        onAddRepo={() => void addRepo()}
+        onNewSession={setDialogRepo}
+        onSelect={select}
+        onToggleVisible={(s) => void setVisible(s, !s.visible)}
+      />
 
       <main
         className="grid"
         data-testid="grid"
+        data-maximized={maximized ? maximized.id : ""}
         style={{
           gridTemplateColumns: `repeat(${shape.cols}, minmax(0, 1fr))`,
           gridTemplateRows: `repeat(${shape.rows}, minmax(0, 1fr))`,
         }}
       >
         {visible.map((s) => (
-          <Tile key={s.id} session={s} />
+          // Non-maximised tiles stay mounted (hidden) so their terminals stay attached.
+          <div className="tile-slot" key={s.id} hidden={!!maximized && maximized.id !== s.id}>
+            <Tile
+              session={s}
+              maximized={maximized?.id === s.id}
+              onFocus={() => setFocusedId(s.id)}
+              onToggleMaximize={() => toggleMaximize(s.id)}
+            />
+          </div>
         ))}
-        {loaded && visible.length === 0 && <div className="grid-empty">No visible sessions.</div>}
+        {loaded && visible.length === 0 && (
+          <div className="grid-empty">
+            {state.sessions.length > 0 ? "All sessions are hidden — use the eye in the sidebar." : "No sessions yet."}
+          </div>
+        )}
       </main>
 
       <footer className="statusbar" data-testid="statusbar">

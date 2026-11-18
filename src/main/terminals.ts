@@ -6,7 +6,7 @@ import type { WebContents } from "electron";
 import type { PaneKind, Session } from "@shared/types";
 import { IPC } from "@shared/ipc";
 import { historyReplay } from "./core/tmux";
-import { tmuxSessionName } from "./core/sessions";
+import { paneSpec } from "./panes";
 import type { TmuxHost } from "./tmuxHost";
 
 interface Live {
@@ -36,7 +36,8 @@ export class Terminals {
   ) {}
 
   async open(owner: WebContents, session: Session, pane: PaneKind, cols: number, rows: number): Promise<string> {
-    const name = tmuxSessionName(session.id, pane);
+    const spec = paneSpec(session, pane, this.paneCommand);
+    const name = spec.sessionName;
     const key = `${owner.id}:${session.id}:${pane}`;
     // A second attach to the same pane from the same window replaces the first.
     for (const [id, t] of this.live) if (t.key === key) this.kill(id, t);
@@ -50,16 +51,7 @@ export class Terminals {
     if (owner.isDestroyed()) throw new Error("window closed");
     if (replay) owner.send(IPC.termData, termId, replay);
 
-    const p = this.tmux.attach(
-      {
-        sessionName: name,
-        cwd: session.worktreePath,
-        env: { PORT: String(session.port), AGENTMOB_SESSION_ID: session.id },
-        ...(this.paneCommand ? { command: this.paneCommand } : {}),
-      },
-      cols,
-      rows,
-    );
+    const p = this.tmux.attach(spec, cols, rows);
     const entry: Live = { pty: p, owner, key, buffer: "", timer: null };
     this.live.set(termId, entry);
 

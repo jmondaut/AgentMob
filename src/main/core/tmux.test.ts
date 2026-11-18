@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attachArgs, gitEnv, captureHistoryArgs, clientEnv, hasSessionArgs, historyReplay, TMUX_CONFIG, tmuxSocketName } from "./tmux";
+import { attachArgs, isShellCommand, paneCommandArgs, detachedArgs, sendKeysArgs, gitEnv, captureHistoryArgs, clientEnv, hasSessionArgs, historyReplay, TMUX_CONFIG, tmuxSocketName } from "./tmux";
 
 describe("tmuxSocketName", () => {
   it("defaults to agentmob and only accepts agentmob* names", () => {
@@ -28,6 +28,17 @@ describe("attachArgs", () => {
 
   it("rejects bad env names", () => {
     expect(() => attachArgs({ ...base, env: { "A B": "x" } })).toThrow();
+  });
+});
+
+describe("detachedArgs / sendKeysArgs", () => {
+  it("create detached and type literally", () => {
+    const d = detachedArgs({ socket: "agentmob", configPath: "/c", sessionName: "s", cwd: "/w", env: {} });
+    expect(d).toEqual(["-L", "agentmob", "-f", "/c", "new-session", "-d", "-s", "s", "-c", "/w"]);
+    expect(sendKeysArgs("agentmob", "s", "-x; claude")).toEqual([
+      ["-L", "agentmob", "send-keys", "-t", "=s:", "-l", "--", "-x; claude"],
+      ["-L", "agentmob", "send-keys", "-t", "=s:", "Enter"],
+    ]);
   });
 });
 
@@ -75,5 +86,15 @@ describe("gitEnv", () => {
       PATH: "/bin",
       GIT_TERMINAL_PROMPT: "0",
     });
+  });
+});
+
+describe("pane command", () => {
+  it("asks tmux for the foreground command", () => {
+    expect(paneCommandArgs("agentmob", "s")).toEqual(["-L", "agentmob", "display-message", "-p", "-t", "=s:", "#{pane_current_command}"]);
+  });
+  it("recognises shells, including login shells", () => {
+    for (const sh of ["bash", "zsh", "-zsh", "/bin/sh", "fish\n"]) expect(isShellCommand(sh), sh).toBe(true);
+    for (const other of ["node", "claude", "vim", "", "python3"]) expect(isShellCommand(other), other).toBe(false);
   });
 });

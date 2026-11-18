@@ -49,7 +49,7 @@ describe("small guards", () => {
 
 describe("sanitizeStoredState", () => {
   const repo = { path: "/r", name: "r" };
-  const good = { id: "0123456789", repoPath: "/r", worktreePath: "/w", branch: "main", slot: 0, port: 3100, agent: "claude", visible: true };
+  const good = { id: "0123456789", repoPath: "/r", worktreePath: "/w", branch: "main", slot: 0, port: 3100, agent: "claude", visible: true, shownAt: 5 };
   it("keeps valid entries", () => {
     expect(sanitizeStoredState({ repos: [repo], sessions: [good] })).toEqual({ repos: [repo], sessions: [good] });
   });
@@ -68,6 +68,11 @@ describe("sanitizeStoredState", () => {
     });
     expect(out.repos).toEqual([repo]);
     expect(out.sessions).toEqual([good]);
+  });
+  it("defaults shownAt for sessions saved before it existed", () => {
+    const old: Record<string, unknown> = { ...good };
+    delete old.shownAt;
+    expect(sanitizeStoredState({ repos: [repo], sessions: [old] }).sessions).toEqual([{ ...good, shownAt: 0 }]);
   });
   it("survives garbage", () => {
     expect(sanitizeStoredState(null)).toEqual({ repos: [], sessions: [] });

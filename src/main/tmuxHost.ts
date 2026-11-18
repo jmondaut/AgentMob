@@ -7,6 +7,9 @@ import * as pty from "node-pty";
 import {
   attachArgs,
   captureHistoryArgs,
+  detachedArgs,
+  paneCommandArgs,
+  sendKeysArgs,
   clientEnv,
   hasSessionArgs,
   TMUX_CONFIG,
@@ -44,6 +47,26 @@ export class TmuxHost {
 
   async captureHistory(name: string): Promise<string> {
     return this.run(captureHistoryArgs(this.socket, name)).catch(() => "");
+  }
+
+  /** Creates the tmux session without attaching (for presets on a hidden tile). */
+  async ensureSession(spec: Omit<AttachSpec, "socket" | "configPath">): Promise<void> {
+    if (await this.hasSession(spec.sessionName)) return;
+    try {
+      await this.run(detachedArgs({ ...spec, socket: this.socket, configPath: this.configPath }));
+    } catch (e) {
+      // Created concurrently (e.g. the tile attached meanwhile): that's what we wanted.
+      if (!(await this.hasSession(spec.sessionName))) throw e;
+    }
+  }
+
+  /** Foreground command of the session's pane, e.g. "bash" or "node". */
+  async paneCommand(sessionName: string): Promise<string> {
+    return (await this.run(paneCommandArgs(this.socket, sessionName))).trim();
+  }
+
+  async sendKeys(sessionName: string, text: string): Promise<void> {
+    for (const args of sendKeysArgs(this.socket, sessionName, text)) await this.run(args);
   }
 
   attach(spec: Omit<AttachSpec, "socket" | "configPath">, cols: number, rows: number): pty.IPty {
