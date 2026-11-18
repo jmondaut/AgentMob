@@ -51,7 +51,7 @@ the refresh interval; hiding then showing a tile keeps its terminal state.
 **Done when:** fake agent drives all three states for both the hook path and the
 heuristic path in e2e; unit tests cover the heuristic edge cases.
 
-## Iteration 4 — Diff tab  · status: todo
+## Iteration 4 — Diff tab  · status: done
 - Diff | Preview tabs; Monaco diff of the worktree vs its base branch, file list,
   live refresh on file changes.
 **Done when:** editing a file in the shell pane updates the diff within ~1 s.
@@ -80,5 +80,5 @@ replaces the first; other sessions are unaffected.
 Packaging a signed `.app` (electron-builder) · `npm audit` picomatch ReDoS in dev
 tooling (re-check when a fixed version ships) · pty output flow control
 (pause node-pty when the renderer falls behind) · "Uninstall status hook" button
-(`uninstallHooks` exists) · Notifications for waiting sessions · PR/CI status via `gh` · worktree removal + storage
+(`uninstallHooks` exists) · nicer rendering of new files in the Diff tab · Notifications for waiting sessions · PR/CI status via `gh` · worktree removal + storage
 cleanup · command palette · Copilot CLI hooks if supported.

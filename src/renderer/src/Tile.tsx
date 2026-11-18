@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { AGENT_LABELS, LAUNCHABLE_AGENTS, type AgentStatus, type Session } from "@shared/types";
+import { PreviewPane } from "./PreviewPane";
 import { Split } from "./Split";
 import { TerminalPane } from "./TerminalPane";
 
@@ -38,15 +39,7 @@ export function Tile({ session, status, maximized, onFocus, onToggleMaximize }: 
     />
   );
 
-  const preview = (
-    <div className="tile-preview" data-testid="preview-placeholder">
-      <div className="preview-tabs">
-        <span className="preview-tab">Diff</span>
-        <span className="preview-tab">Preview</span>
-      </div>
-      <div className="preview-empty">Diff and preview arrive in later iterations.</div>
-    </div>
-  );
+  const preview = <PreviewPane sessionId={session.id} />;
 
   return (
     <section

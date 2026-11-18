@@ -23,6 +23,7 @@ const cases = [
   ["session-start", "prints status", {}, 0],
   ["guard", "safe TS edit", { tool_name: "Write", tool_input: { file_path: src("x.ts"), content: "const a = 1;" } }, 0],
   ["guard", "unsafe TS edit", { tool_name: "Write", tool_input: { file_path: src("x.ts"), content: `new BrowserWindow({ webPreferences: { ${BAD} } })` } }, 2],
+  ["guard", "raw nbsp in a TS file", { tool_name: "Write", tool_input: { file_path: src("x.ts"), content: `const s = "a${String.fromCharCode(0xa0)}b";` } }, 2],
   ["guard", "unsafe edit in a .md file is ignored", { tool_name: "Write", tool_input: { file_path: join(root, "notes.md"), content: BAD } }, 0],
   ["guard", "plain bash", bash("ls -la"), 0],
   ["guard", `${TM} on default socket`, bash(`${TM} ls`), 2],

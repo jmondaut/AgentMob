@@ -44,6 +44,12 @@ const api: AgentmobApi = {
     status: () => ipcRenderer.invoke(IPC.hooksStatus),
     install: () => ipcRenderer.invoke(IPC.hooksInstall),
   }),
+  diff: Object.freeze({
+    watch: (sessionId) => ipcRenderer.invoke(IPC.diffWatch, sessionId),
+    unwatch: (sessionId) => ipcRenderer.send(IPC.diffUnwatch, sessionId),
+    file: (sessionId, path) => ipcRenderer.invoke(IPC.diffFile, sessionId, path),
+    onChanged: (cb) => subscribe(IPC.diffChanged, cb),
+  }),
   terminals: Object.freeze({
     open: (req) => ipcRenderer.invoke(IPC.termOpen, req),
     write: (termId, data) => ipcRenderer.send(IPC.termWrite, termId, data),

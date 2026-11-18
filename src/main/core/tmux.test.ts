@@ -85,6 +85,7 @@ describe("gitEnv", () => {
       HOME: "/h",
       PATH: "/bin",
       GIT_TERMINAL_PROMPT: "0",
+      GIT_OPTIONAL_LOCKS: "0",
     });
   });
 });

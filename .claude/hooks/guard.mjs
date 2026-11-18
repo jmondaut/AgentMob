@@ -30,6 +30,12 @@ const written = [
   ...(Array.isArray(ti.edits) ? ti.edits.map((e) => e?.new_string) : []),
 ].filter((s) => typeof s === "string").join("\n");
 
+// Hygiene (iter-04 retro): a raw U+00A0 ended up in source twice when an escape was
+// meant; ESLint only caught it at /verify. Stop it at write time instead.
+if (written.includes(String.fromCharCode(0xa0))) {
+  block(`${file}: contains a raw non-breaking space (U+00A0). In e2e use normalizeSpaces() from e2e/helpers.ts; elsewhere build it with String.fromCharCode(0xa0).`);
+}
+
 const violations = findViolations(written);
 if (violations.length) block(`${file}: ${violations.join("; ")}. If a requirement truly needs this, stop and ask the user.`);
 process.exit(0);

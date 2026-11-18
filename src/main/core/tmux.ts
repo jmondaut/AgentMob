@@ -146,5 +146,8 @@ export function gitEnv(base: Readonly<Record<string, string | undefined>>): Reco
     env[k] = v;
   }
   env.GIT_TERMINAL_PROMPT = "0";
+  // Read-only calls (status, diff) must not rewrite .git/index opportunistically:
+  // that write would re-trigger the diff watcher.
+  env.GIT_OPTIONAL_LOCKS = "0";
   return env;
 }

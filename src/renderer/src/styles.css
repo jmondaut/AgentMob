@@ -188,9 +188,58 @@ button { font: inherit; color: inherit; }
 
 /* Preview placeholder */
 .tile-preview { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.preview-tabs { display: flex; gap: 2px; padding: 4px 6px 0; border-bottom: 1px solid var(--border); }
-.preview-tab { padding: 3px 10px; color: var(--muted); font-size: 12px; }
+.preview-tabs { display: flex; gap: 2px; padding: 4px 6px 0; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+.preview-tab {
+  padding: 3px 10px;
+  color: var(--muted);
+  font-size: 12px;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+.preview-tab-active { color: var(--text); border-bottom-color: var(--accent); }
+.preview-body { flex: 1; display: flex; min-height: 0; min-width: 0; }
+.preview-body > [hidden] { display: none !important; }
 .preview-empty { margin: auto; color: var(--muted); font-size: 12px; padding: 12px; text-align: center; }
+
+/* Diff tab */
+.diff-view { flex: 1; display: flex; min-width: 0; min-height: 0; }
+.diff-files {
+  width: 30%;
+  min-width: 120px;
+  max-width: 260px;
+  overflow: auto;
+  border-right: 1px solid var(--border);
+  padding: 4px 0;
+  font-size: 12px;
+}
+.diff-base { color: var(--muted); padding: 2px 8px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.diff-file {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+  padding: 2px 8px;
+  background: none;
+  border: none;
+  text-align: left;
+  cursor: pointer;
+  color: var(--text);
+  font-size: 12px;
+}
+.diff-file:hover { background: var(--panel-2); }
+.diff-file-selected { background: #2a3550; }
+.diff-mark { width: 10px; font-weight: 600; flex-shrink: 0; }
+.diff-added .diff-mark, .diff-untracked .diff-mark { color: #3fb950; }
+.diff-modified .diff-mark { color: #d29922; }
+.diff-deleted .diff-mark { color: #f85149; }
+.diff-deleted .diff-path { text-decoration: line-through; color: var(--muted); }
+.diff-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+.diff-empty, .diff-error { padding: 6px 8px; color: var(--muted); }
+.diff-error { color: var(--danger); }
+.diff-editor-wrap { flex: 1; position: relative; min-width: 0; min-height: 0; }
+.diff-editor { position: absolute; inset: 0; }
+.diff-skipped { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); z-index: 1; background: var(--bg); }
 
 /* Dialog */
 .dialog-backdrop {

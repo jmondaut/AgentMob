@@ -1,0 +1,80 @@
+// Pure helpers for the Diff tab (SPEC §6): which base to diff against, parsing git's
+// `-z` output, and what a renderer may ask to read.
+import type { DiffFile, DiffFileStatus } from "@shared/types";
+
+/** Preferred base branches, in order, after the remote's default branch. */
+export const BASE_CANDIDATES = ["main", "master", "trunk", "develop"] as const;
+
+/**
+ * The base to diff a worktree against.
+ * - `remoteHead`: `origin/HEAD`'s short target (e.g. "origin/main") if any;
+ * - `localBranches`: local branch names that exist;
+ * - `mainWorktreeBranch`: the repo's main worktree branch (fallback).
+ * Returns null when nothing usable exists (then the diff is vs HEAD).
+ */
+export function chooseBase(remoteHead: string | null, localBranches: readonly string[], mainWorktreeBranch: string | null): string | null {
+  const local = new Set(localBranches);
+  if (remoteHead) {
+    const short = remoteHead.replace(/^origin\//, "");
+    if (local.has(short)) return short;
+    return remoteHead;
+  }
+  for (const c of BASE_CANDIDATES) if (local.has(c)) return c;
+  return mainWorktreeBranch;
+}
+
+const STATUS: Record<string, DiffFileStatus> = { A: "added", M: "modified", D: "deleted", T: "modified" };
+
+/** Parses `git diff --name-status -z --no-renames`. */
+export function parseNameStatusZ(out: string): DiffFile[] {
+  const parts = out.split("\0");
+  const files: DiffFile[] = [];
+  for (let i = 0; i + 1 < parts.length; i += 2) {
+    const code = parts[i] ?? "";
+    const path = parts[i + 1] ?? "";
+    if (!code || !path) continue;
+    const status = STATUS[code[0] ?? ""];
+    if (status) files.push({ path, status });
+  }
+  return files;
+}
+
+/** Parses `git ls-files --others --exclude-standard -z` (untracked files). */
+export function parseUntrackedZ(out: string): DiffFile[] {
+  return out
+    .split("\0")
+    .filter((p) => p.length > 0)
+    .map((path) => ({ path, status: "untracked" as const }));
+}
+
+/** Tracked changes + untracked files, sorted by path, no duplicates. */
+export function mergeFileLists(tracked: readonly DiffFile[], untracked: readonly DiffFile[]): DiffFile[] {
+  const byPath = new Map<string, DiffFile>();
+  for (const f of [...tracked, ...untracked]) if (!byPath.has(f.path)) byPath.set(f.path, f);
+  return [...byPath.values()].sort((a, b) => a.path.localeCompare(b.path));
+}
+
+/** A repo-relative path a renderer may ask for: no absolute paths, no `..`, no NUL. */
+export function isSafeRelativePath(p: unknown): p is string {
+  if (typeof p !== "string" || p.length === 0 || p.length > 4096) return false;
+  if (p.startsWith("/") || p.includes("\0") || p.includes("\\")) return false;
+  return p.split("/").every((seg) => seg !== ".." && seg !== "." && seg !== "");
+}
+
+/** Binary if a NUL byte appears in the first 8 KiB (git's own heuristic). */
+export function looksBinary(buf: Uint8Array): boolean {
+  const n = Math.min(buf.length, 8000);
+  for (let i = 0; i < n; i++) if (buf[i] === 0) return true;
+  return false;
+}
+
+/**
+ * Ignore churn that can't change what the Diff tab shows: `.git` internals (main
+ * worktree) and `node_modules` (installs write thousands of files).
+ */
+export function isRelevantChange(relPath: string | null): boolean {
+  if (relPath === null) return true; // unknown: be safe
+  const p = relPath.replace(/\\/g, "/");
+  if (p === ".git" || p.startsWith(".git/")) return false;
+  return !p.split("/").includes("node_modules");
+}

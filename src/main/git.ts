@@ -6,13 +6,13 @@ import { parseWorktreePorcelain } from "./core/worktrees";
 import { gitEnv } from "./core/tmux";
 import { findExecutable, searchDirs } from "./which";
 
-const GIT = findExecutable("git", searchDirs(process.env.PATH));
+export const GIT_BIN = findExecutable("git", searchDirs(process.env.PATH));
 
 export class GitError extends Error {}
 
 export function git(cwd: string, args: string[], timeoutMs = 15_000): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile(GIT, args, { cwd, timeout: timeoutMs, maxBuffer: 32 * 1024 * 1024, env: gitEnv(process.env) }, (error, stdout, stderr) => {
+    execFile(GIT_BIN, args, { cwd, timeout: timeoutMs, maxBuffer: 32 * 1024 * 1024, env: gitEnv(process.env) }, (error, stdout, stderr) => {
       if (error) reject(new GitError((stderr || error.message).trim()));
       else resolve(stdout);
     });

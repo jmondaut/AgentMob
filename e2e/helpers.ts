@@ -117,11 +117,19 @@ export async function stubFolderPicker(app: ElectronApplication, dir: string): P
   }, dir);
 }
 
+/**
+ * xterm and Monaco render spaces as U+00A0. Use this instead of writing the escape
+ * in each spec (iter-04: a written escape twice turned into a raw nbsp → lint error).
+ */
+export function normalizeSpaces(text: string): string {
+  return text.replace(/\u00a0/g, " ");
+}
+
 /** Visible text of an xterm pane (DOM renderer rows), with nbsp normalised. */
 export async function paneText(pane: Locator): Promise<string> {
   const rows = pane.locator(".xterm-rows");
   if ((await rows.count()) === 0) return "";
-  return (await rows.innerText()).replace(/\u00a0/g, " ");
+  return normalizeSpaces(await rows.innerText());
 }
 
 /** Pane text with soft wraps undone (narrow panes wrap long paths). */

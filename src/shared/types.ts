@@ -70,6 +70,30 @@ export interface TerminalOpenRequest {
 
 export type Unsubscribe = () => void;
 
+export type DiffFileStatus = "added" | "modified" | "deleted" | "untracked";
+
+export interface DiffFile {
+  /** Path relative to the worktree root. */
+  readonly path: string;
+  readonly status: DiffFileStatus;
+}
+
+export interface DiffSummary {
+  /** What the worktree is compared with, e.g. "main" (or "HEAD" when no base exists). */
+  readonly base: string;
+  readonly files: readonly DiffFile[];
+  /** More files changed than are listed (the list is capped). */
+  readonly truncated: boolean;
+}
+
+export interface FileDiff {
+  readonly path: string;
+  readonly original: string;
+  readonly modified: string;
+  /** Not shown as text: binary or larger than the limit. */
+  readonly skipped: "binary" | "too-large" | null;
+}
+
 export interface HookInstallStatus {
   readonly installed: boolean;
   readonly settingsPath: string;
@@ -106,6 +130,13 @@ export interface AgentmobApi {
     status(): Promise<HookInstallStatus>;
     /** Asks for consent (native dialog in main), then installs. `null` = declined. */
     install(): Promise<Result<HookInstallStatus> | null>;
+  };
+  readonly diff: {
+    /** Starts watching a session's worktree; resolves to the current summary. */
+    watch(sessionId: string): Promise<Result<DiffSummary>>;
+    unwatch(sessionId: string): void;
+    file(sessionId: string, path: string): Promise<Result<FileDiff>>;
+    onChanged(cb: (sessionId: string, summary: DiffSummary) => void): Unsubscribe;
   };
   readonly terminals: {
     /** Attaches a terminal to a session pane; resolves to a terminal id. */

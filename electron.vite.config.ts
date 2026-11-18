@@ -15,11 +15,21 @@ const devCsp: Plugin = {
   transformIndexHtml: (html) => html.replace("connect-src 'self'", "connect-src 'self' ws://localhost:*"),
 };
 
+// Monaco's codicon (icon font) stylesheets: imported by `editor.main`, not by the
+// `editor.api` entry we use, and unreachable through the package's exports map.
+const codicons = resolve(__dirname, "node_modules/monaco-editor/esm/vs/base/browser/ui/codicons/codicon");
+
 export default defineConfig({
   main: { resolve: { alias: shared } },
   preload: { resolve: { alias: shared } },
   renderer: {
-    resolve: { alias: shared },
+    resolve: {
+      alias: {
+        ...shared,
+        "monaco-codicon.css": resolve(codicons, "codicon.css"),
+        "monaco-codicon-modifiers.css": resolve(codicons, "codicon-modifiers.css"),
+      },
+    },
     plugins: [react(), devCsp],
   },
 });

@@ -12,7 +12,7 @@ wrong (logged in `.artifacts/harness-log.jsonl`).
 | `docs/SPEC.md` | context | Product decisions — source of truth |
 | `docs/ROADMAP.md` | context | Iterations with status + "Done when" criteria |
 | `SessionStart` → `session-start.mjs` | hook | Prints current iteration, progress and pending friction at session start |
-| `PreToolUse` → `guard.mjs` | hook | Blocks edits that break Electron security invariants; blocks `tmux` commands not on an `agentmob*` socket (heredoc bodies and quoted strings count as data unless a shell runs them; `tmux -V` allowed) |
+| `PreToolUse` → `guard.mjs` | hook | Blocks edits that break Electron security invariants; blocks raw U+00A0 in source writes; blocks `tmux` commands not on an `agentmob*` socket (heredoc bodies and quoted strings count as data unless a shell runs them; `tmux -V` allowed) |
 | `PostToolUse` → `typecheck-on-edit.mjs` | hook | Typechecks after each TS edit, reports errors to Claude (an identical error list within 2 min is summarised in one line) |
 | `PostToolUseFailure` → `friction-log.mjs` | hook | Logs failed tool calls for the retro |
 | `Stop` → `stop-gate.mjs` | hook | If `src/` changed, typecheck + unit tests must pass before Claude stops |
@@ -58,3 +58,8 @@ wrong (logged in `.artifacts/harness-log.jsonl`).
   only ever touch a temp copy. Failure notes now show the failing line — because a
   failed e2e step was summarised as "19 passed".
 - v4 — iter-03 — `scripts/fake-agent.sh` added (planned in CLAUDE.md since v0).
+- v5 — iter-04 — guard blocks writes of source files containing a raw U+00A0 (+ a
+  check-hooks case); `normalizeSpaces()` in `e2e/helpers.ts` — because an intended
+  `\u00a0` escape landed as a raw character twice and only lint caught it, late.
+- v5 — iter-04 — e2e asserts Monaco's codicon font reaches `loaded` — because the
+  missing icon font was only visible in a screenshot.

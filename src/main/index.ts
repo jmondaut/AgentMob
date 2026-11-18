@@ -4,7 +4,9 @@ import { app, BrowserWindow, type WebContents } from "electron";
 import { isAppUrl } from "./core/navigation";
 import { parsePresetOverrides } from "./core/presets";
 import { APP_VERSION_ARG } from "@shared/types";
+import { DiffService } from "./diffService";
 import { defaultClaudeSettingsPath, HookInstaller } from "./hookInstaller";
+import { IPC } from "@shared/ipc";
 import { registerIpc } from "./ipc";
 import { Sessions } from "./sessions";
 import { StatusServer } from "./statusServer";
@@ -55,7 +57,7 @@ const claudeSettingsPath =
 
 let mainWindow: BrowserWindow | null = null;
 
-function createMainWindow(terminals: Terminals, sessions: Sessions): BrowserWindow {
+function createMainWindow(terminals: Terminals, sessions: Sessions, diff: DiffService): BrowserWindow {
   const win = new BrowserWindow({
     title: "AgentMob",
     width: 1400,
@@ -84,6 +86,7 @@ function createMainWindow(terminals: Terminals, sessions: Sessions): BrowserWind
   const contents = win.webContents;
   win.on("closed", () => {
     terminals.closeAll(contents);
+    diff.unwatchAll(contents.id);
     if (mainWindow === win) mainWindow = null;
   });
 
@@ -123,18 +126,22 @@ void app.whenReady().then(async () => {
   const sessions = new Sessions({ store: new Store(userData), tmux, panes, presetOverrides });
   const terminals = new Terminals(tmux, panes);
   tracker = new StatusTracker(tmux, () => sessions.state().sessions, { pollMs: statusPollMs, quietMs });
-  registerIpc({ getWindow: () => mainWindow, rendererEntryUrl, sessions, terminals, status: tracker, hooks });
+  const diff = new DiffService(sessions, (id, summary) => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(IPC.diffChanged, id, summary);
+  });
+  registerIpc({ getWindow: () => mainWindow, rendererEntryUrl, sessions, terminals, status: tracker, hooks, diff });
   tracker.start();
   void sessions.sync();
   const timer = setInterval(() => void sessions.sync(), refreshMs);
 
-  createMainWindow(terminals, sessions);
+  createMainWindow(terminals, sessions, diff);
   app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createMainWindow(terminals, sessions);
+    if (BrowserWindow.getAllWindows().length === 0) createMainWindow(terminals, sessions, diff);
   });
   app.on("before-quit", () => {
     clearInterval(timer);
     tracker?.stop();
+    diff.unwatchAll();
     statusServer.close();
     terminals.closeAll();
   });

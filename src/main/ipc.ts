@@ -6,7 +6,9 @@ import type { Result } from "@shared/types";
 import { isAppUrl } from "./core/navigation";
 import { isAbsolutePath, isSessionId, isTermId, isTermSize, parseCreateSession, parseTerminalOpen } from "./core/validate";
 import { isLaunchableAgent } from "./core/presets";
+import type { DiffService } from "./diffService";
 import type { HookInstaller } from "./hookInstaller";
+import { isSafeRelativePath } from "./core/diff";
 import type { Sessions } from "./sessions";
 import type { StatusTracker } from "./statusTracker";
 import type { Terminals } from "./terminals";
@@ -18,12 +20,13 @@ interface Deps {
   readonly terminals: Terminals;
   readonly status: StatusTracker;
   readonly hooks: HookInstaller;
+  readonly diff: DiffService;
 }
 
 const fail = <T>(error: string): Result<T> => ({ ok: false, error });
 
 export function registerIpc(deps: Deps): void {
-  const { sessions, terminals, status, hooks } = deps;
+  const { sessions, terminals, status, hooks, diff } = deps;
 
   const trusted = (e: IpcMainEvent | IpcMainInvokeEvent): boolean => {
     const win = deps.getWindow();
@@ -99,6 +102,19 @@ export function registerIpc(deps: Deps): void {
     } catch (err) {
       return fail(err instanceof Error ? err.message : String(err));
     }
+  });
+
+  handle(IPC.diffWatch, (e, id) => {
+    const session = isSessionId(id) ? sessions.get(id) : undefined;
+    return session ? diff.watch(e.sender.id, session) : fail("unknown session");
+  });
+  on(IPC.diffUnwatch, (e, id) => {
+    if (isSessionId(id)) diff.unwatch(e.sender.id, id);
+  });
+  handle(IPC.diffFile, (_e, id, path) => {
+    const session = isSessionId(id) ? sessions.get(id) : undefined;
+    if (!session || !isSafeRelativePath(path)) return fail("bad request");
+    return diff.file(session, path);
   });
 
   handle(IPC.termOpen, async (e, raw) => {
