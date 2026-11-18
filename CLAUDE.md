@@ -30,6 +30,8 @@ see "Harness evolution" below.
   Terminal text in e2e: `paneFlatText()` in `e2e/helpers.ts` (DOM `.xterm-rows`, soft
   wraps undone). tmux runs with `smcup@:rmcup@` so xterm.js keeps scrollback.
 - Verify with `npm run verify` (stops at first failure; `--from <step>` to resume).
+- Preview views are native layers: `page.screenshot()` can't see them. Use
+  `screenshotWithViews()` / `previewInfo()` from `e2e/helpers.ts`.
 
 ## Architecture rules
 - `src/main/` owns everything privileged: pty/tmux, git, filesystem, web views, the

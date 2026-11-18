@@ -94,6 +94,22 @@ export interface FileDiff {
   readonly skipped: "binary" | "too-large" | null;
 }
 
+/** Where a preview view sits, in the main window's content coordinates (CSS px). */
+export interface PreviewBounds {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+export interface PreviewState {
+  readonly url: string;
+  readonly title: string;
+  readonly canGoBack: boolean;
+  readonly canGoForward: boolean;
+  readonly loading: boolean;
+}
+
 export interface HookInstallStatus {
   readonly installed: boolean;
   readonly settingsPath: string;
@@ -137,6 +153,23 @@ export interface AgentmobApi {
     unwatch(sessionId: string): void;
     file(sessionId: string, path: string): Promise<Result<FileDiff>>;
     onChanged(cb: (sessionId: string, summary: DiffSummary) => void): Unsubscribe;
+  };
+  readonly preview: {
+    /** Loads what the user typed (normalised: `localhost:3200` → http://…). */
+    navigate(sessionId: string, input: string): Promise<Result<string>>;
+    /** Places and shows the session's view (only once it has a page). */
+    show(sessionId: string, bounds: PreviewBounds): void;
+    /** Hides without destroying (tab switch, dialog on top). */
+    hide(sessionId: string): void;
+    /** Drops the view (tile hidden / unmounted). */
+    close(sessionId: string): void;
+    back(sessionId: string): void;
+    forward(sessionId: string): void;
+    reload(sessionId: string): void;
+    devtools(sessionId: string): void;
+    /** Opens an http(s) URL in Chrome (or the default browser). */
+    openInBrowser(url: string): Promise<Result<null>>;
+    onState(cb: (sessionId: string, state: PreviewState) => void): Unsubscribe;
   };
   readonly terminals: {
     /** Attaches a terminal to a session pane; resolves to a terminal id. */

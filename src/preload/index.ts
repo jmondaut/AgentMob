@@ -50,6 +50,18 @@ const api: AgentmobApi = {
     file: (sessionId, path) => ipcRenderer.invoke(IPC.diffFile, sessionId, path),
     onChanged: (cb) => subscribe(IPC.diffChanged, cb),
   }),
+  preview: Object.freeze({
+    navigate: (sessionId, input) => ipcRenderer.invoke(IPC.previewNavigate, sessionId, input),
+    show: (sessionId, bounds) => ipcRenderer.send(IPC.previewShow, sessionId, bounds),
+    hide: (sessionId) => ipcRenderer.send(IPC.previewHide, sessionId),
+    close: (sessionId) => ipcRenderer.send(IPC.previewClose, sessionId),
+    back: (sessionId) => ipcRenderer.send(IPC.previewBack, sessionId),
+    forward: (sessionId) => ipcRenderer.send(IPC.previewForward, sessionId),
+    reload: (sessionId) => ipcRenderer.send(IPC.previewReload, sessionId),
+    devtools: (sessionId) => ipcRenderer.send(IPC.previewDevtools, sessionId),
+    openInBrowser: (url) => ipcRenderer.invoke(IPC.previewOpenInBrowser, url),
+    onState: (cb) => subscribe(IPC.previewState, cb),
+  }),
   terminals: Object.freeze({
     open: (req) => ipcRenderer.invoke(IPC.termOpen, req),
     write: (termId, data) => ipcRenderer.send(IPC.termWrite, termId, data),

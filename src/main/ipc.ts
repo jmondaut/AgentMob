@@ -4,9 +4,10 @@ import { dialog, ipcMain, type BrowserWindow, type IpcMainEvent, type IpcMainInv
 import { IPC } from "@shared/ipc";
 import type { Result } from "@shared/types";
 import { isAppUrl } from "./core/navigation";
-import { isAbsolutePath, isSessionId, isTermId, isTermSize, parseCreateSession, parseTerminalOpen } from "./core/validate";
+import { parseBounds, isAbsolutePath, isSessionId, isTermId, isTermSize, parseCreateSession, parseTerminalOpen } from "./core/validate";
 import { isLaunchableAgent } from "./core/presets";
 import type { DiffService } from "./diffService";
+import type { PreviewManager } from "./previewManager";
 import type { HookInstaller } from "./hookInstaller";
 import { isSafeRelativePath } from "./core/diff";
 import type { Sessions } from "./sessions";
@@ -21,12 +22,13 @@ interface Deps {
   readonly status: StatusTracker;
   readonly hooks: HookInstaller;
   readonly diff: DiffService;
+  readonly preview: PreviewManager;
 }
 
 const fail = <T>(error: string): Result<T> => ({ ok: false, error });
 
 export function registerIpc(deps: Deps): void {
-  const { sessions, terminals, status, hooks, diff } = deps;
+  const { sessions, terminals, status, hooks, diff, preview } = deps;
 
   const trusted = (e: IpcMainEvent | IpcMainInvokeEvent): boolean => {
     const win = deps.getWindow();
@@ -116,6 +118,35 @@ export function registerIpc(deps: Deps): void {
     if (!session || !isSafeRelativePath(path)) return fail("bad request");
     return diff.file(session, path);
   });
+
+  // Preview: every call names a session that exists; bounds and URLs are validated.
+  const known = (id: unknown): id is string => isSessionId(id) && !!sessions.get(id);
+  handle(IPC.previewNavigate, (_e, id, input) =>
+    known(id) && typeof input === "string" && input.length <= 8192 ? preview.navigate(id, input) : fail("bad request"),
+  );
+  on(IPC.previewShow, (_e, id, raw) => {
+    const b = parseBounds(raw);
+    if (known(id) && b) preview.show(id, b);
+  });
+  on(IPC.previewHide, (_e, id) => {
+    if (isSessionId(id)) preview.hide(id);
+  });
+  on(IPC.previewClose, (_e, id) => {
+    if (isSessionId(id)) preview.close(id);
+  });
+  on(IPC.previewBack, (_e, id) => {
+    if (isSessionId(id)) preview.back(id);
+  });
+  on(IPC.previewForward, (_e, id) => {
+    if (isSessionId(id)) preview.forward(id);
+  });
+  on(IPC.previewReload, (_e, id) => {
+    if (isSessionId(id)) preview.reload(id);
+  });
+  on(IPC.previewDevtools, (_e, id) => {
+    if (isSessionId(id)) preview.devtools(id);
+  });
+  handle(IPC.previewOpenInBrowser, (_e, url) => (typeof url === "string" ? preview.openInBrowser(url) : fail("bad url")));
 
   handle(IPC.termOpen, async (e, raw) => {
     const req = parseTerminalOpen(raw);

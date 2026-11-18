@@ -2,6 +2,8 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { app, BrowserWindow, type WebContents } from "electron";
 import { isAppUrl } from "./core/navigation";
+import { isPreviewNavigationAllowed, isPreviewSubframeAllowed } from "./core/url";
+import { PreviewManager } from "./previewManager";
 import { parsePresetOverrides } from "./core/presets";
 import { APP_VERSION_ARG } from "@shared/types";
 import { DiffService } from "./diffService";
@@ -55,7 +57,12 @@ const claudeSettingsPath =
     ? process.env.AGENTMOB_CLAUDE_SETTINGS
     : defaultClaudeSettingsPath();
 
+// e2e: record "open in Chrome" instead of launching a browser.
+const externalOpenLog =
+  devOverrides && process.env.AGENTMOB_EXTERNAL_OPEN_LOG?.startsWith("/") ? process.env.AGENTMOB_EXTERNAL_OPEN_LOG : undefined;
+
 let mainWindow: BrowserWindow | null = null;
+let previews: PreviewManager | null = null;
 
 function createMainWindow(terminals: Terminals, sessions: Sessions, diff: DiffService): BrowserWindow {
   const win = new BrowserWindow({
@@ -87,6 +94,7 @@ function createMainWindow(terminals: Terminals, sessions: Sessions, diff: DiffSe
   win.on("closed", () => {
     terminals.closeAll(contents);
     diff.unwatchAll(contents.id);
+    previews?.closeAll();
     if (mainWindow === win) mainWindow = null;
   });
 
@@ -96,15 +104,22 @@ function createMainWindow(terminals: Terminals, sessions: Sessions, diff: DiffSe
 }
 
 // Defence in depth for every webContents the app ever creates: no pop-ups, no
-// <webview>, no navigating or redirecting away from the app's own renderer.
-// Iteration 5/6: preview views must get their own policy here (branch on a
-// registry of preview webContents ids) — never loosen the main window's check.
+// <webview>. The app's own renderer stays on its own URL; preview views (looked up
+// at event time in PreviewManager's registry) may go to web URLs only.
 function keepOnAppUrl(contents: WebContents): void {
   const guard = (event: { preventDefault: () => void }, url: string) => {
-    if (!isAppUrl(url, rendererEntryUrl)) event.preventDefault();
+    const allowed = previews?.isPreview(contents) ? isPreviewNavigationAllowed(url) : isAppUrl(url, rendererEntryUrl);
+    if (!allowed) event.preventDefault();
   };
   contents.on("will-navigate", guard);
   contents.on("will-redirect", guard);
+  // Subframes: the app has none (CSP frame-src 'none'); previews may embed web,
+  // srcdoc, blob and data frames — never file:, chrome:, devtools:.
+  contents.on("will-frame-navigate", (event) => {
+    if (event.isMainFrame) return; // covered by will-navigate
+    const ok = previews?.isPreview(contents) ? isPreviewSubframeAllowed(event.url) : isAppUrl(event.url, rendererEntryUrl);
+    if (!ok) event.preventDefault();
+  });
 }
 
 app.on("web-contents-created", (_event, contents) => {
@@ -129,7 +144,14 @@ void app.whenReady().then(async () => {
   const diff = new DiffService(sessions, (id, summary) => {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(IPC.diffChanged, id, summary);
   });
-  registerIpc({ getWindow: () => mainWindow, rendererEntryUrl, sessions, terminals, status: tracker, hooks, diff });
+  previews = new PreviewManager(
+    () => mainWindow,
+    (id, state) => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(IPC.previewState, id, state);
+    },
+    externalOpenLog,
+  );
+  registerIpc({ getWindow: () => mainWindow, rendererEntryUrl, sessions, terminals, status: tracker, hooks, diff, preview: previews });
   tracker.start();
   void sessions.sync();
   const timer = setInterval(() => void sessions.sync(), refreshMs);

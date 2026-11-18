@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { AGENT_LABELS, LAUNCHABLE_AGENTS, type AgentStatus, type Session } from "@shared/types";
-import { PreviewPane } from "./PreviewPane";
+import { PreviewPane, type LinkRequest } from "./PreviewPane";
 import { Split } from "./Split";
 import { TerminalPane } from "./TerminalPane";
 
@@ -19,6 +19,7 @@ export function Tile({ session, status, maximized, onFocus, onToggleMaximize }: 
   const [shellCollapsed, setShellCollapsed] = useState(false);
   const [previewCollapsed, setPreviewCollapsed] = useState(false);
   const [error, setError] = useState("");
+  const [link, setLink] = useState<LinkRequest | null>(null);
   const title = `Session ${session.slot + 1} – ${AGENT_LABELS[session.agent]} – ${session.branch}`;
 
   const launch = async (agent: (typeof LAUNCHABLE_AGENTS)[number]) => {
@@ -27,6 +28,18 @@ export function Tile({ session, status, maximized, onFocus, onToggleMaximize }: 
     if (!res.ok) setError(res.error);
   };
 
+  // Link in a terminal: click → this tile's Preview, Cmd/Ctrl+click → Chrome.
+  const onLink = useCallback((url: string, external: boolean) => {
+    if (external) {
+      void window.agentmob.preview.openInBrowser(url).then((res) => {
+        if (!res.ok) setError(res.error);
+      });
+    } else {
+      setPreviewCollapsed(false);
+      setLink((prev) => ({ url, n: (prev?.n ?? 0) + 1 }));
+    }
+  }, []);
+
   const terminals = (
     <Split
       direction="column"
@@ -34,12 +47,12 @@ export function Tile({ session, status, maximized, onFocus, onToggleMaximize }: 
       defaultRatio={0.66}
       collapseSecond={shellCollapsed}
       testId="split-terminals"
-      first={<TerminalPane sessionId={session.id} pane="agent" />}
-      second={<TerminalPane sessionId={session.id} pane="shell" />}
+      first={<TerminalPane sessionId={session.id} pane="agent" onLink={onLink} />}
+      second={<TerminalPane sessionId={session.id} pane="shell" onLink={onLink} />}
     />
   );
 
-  const preview = <PreviewPane sessionId={session.id} />;
+  const preview = <PreviewPane sessionId={session.id} port={session.port} link={link} />;
 
   return (
     <section

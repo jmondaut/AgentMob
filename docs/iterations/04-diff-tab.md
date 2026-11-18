@@ -41,7 +41,7 @@ Run autonomously; decisions listed for review.
   and `editor.api` no longer imports the codicon CSS: gutter icons rendered as
   boxes. Found by reading the screenshot, not by a test → added an e2e check that
   the codicon font reaches `loaded`.
-- A ` ` escape written into a spec became a raw non-breaking space again
+- A `\u00a0` escape written into a spec became a raw non-breaking space again
   (2nd time) → shared `normalizeSpaces()` in `e2e/helpers.ts`.
 - My e2e selector `.editor.modified .view-lines` was too specific for inline mode;
   the modified side is the diff editor's last `.monaco-editor`.

@@ -56,7 +56,7 @@ heuristic path in e2e; unit tests cover the heuristic edge cases.
   live refresh on file changes.
 **Done when:** editing a file in the shell pane updates the diff within ~1 s.
 
-## Iteration 5 — Preview tab  · status: todo
+## Iteration 5 — Preview tab  · status: done
 - `WebContentsView` per visible session, partition `persist:agentmob-<id>`, browser bar
   (← → ⟳ URL, open in Chrome, DevTools), URL normalisation (pure, unit-tested).
 - Link clicks in agent/shell panes → preview; Cmd/Ctrl+click → Chrome.
@@ -80,5 +80,6 @@ replaces the first; other sessions are unaffected.
 Packaging a signed `.app` (electron-builder) · `npm audit` picomatch ReDoS in dev
 tooling (re-check when a fixed version ships) · pty output flow control
 (pause node-pty when the renderer falls behind) · "Uninstall status hook" button
-(`uninstallHooks` exists) · nicer rendering of new files in the Diff tab · Notifications for waiting sessions · PR/CI status via `gh` · worktree removal + storage
+(`uninstallHooks` exists) · nicer rendering of new files in the Diff tab · show OSC 8 link targets on hover ·
+downloads from previews (blocked for now) · Notifications for waiting sessions · PR/CI status via `gh` · worktree removal + storage
 cleanup · command palette · Copilot CLI hooks if supported.

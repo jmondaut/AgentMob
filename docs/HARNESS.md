@@ -20,6 +20,7 @@ wrong (logged in `.artifacts/harness-log.jsonl`).
 | `scripts/verify.mjs` (`npm run verify`) | script | All verification steps in order, stops at the first failure, `--from <step>` to resume, always kills the `agentmob-test` tmux server, fails if the real `~/.claude/settings.json` changed during the run |
 | `scripts/check-hooks.mjs` | script | Hook self-test: sample payloads → expected allow/block exit codes (used by `/verify`, `/harness-retro`) |
 | `scripts/check-dev.mjs` | script | `npm run dev` comes up and Electron stays up without errors (used by `/verify`) |
+| `e2e/helpers.ts` | test lib | `launchApp` (temp userData, test tmux socket, temp Claude settings), `runInPane`/`paneFlatText`, `screenshotWithViews` (window + native preview views), `previewInfo`, `startTestServer`, dialog stubs |
 | `scripts/fake-agent.sh` | script | Simulated agent for tests: fires Claude hook events from a settings file, streams output, asks (y/n) |
 | `scripts/check-native.mjs` | script | node-pty spawns under Electron's runtime (first step of `test:e2e`) |
 | `/iterate` | skill | Plan → build → verify → retro → commit for one roadmap iteration |
@@ -63,3 +64,6 @@ wrong (logged in `.artifacts/harness-log.jsonl`).
   `\u00a0` escape landed as a raw character twice and only lint caught it, late.
 - v5 — iter-04 — e2e asserts Monaco's codicon font reaches `loaded` — because the
   missing icon font was only visible in a screenshot.
+- v6 — iter-05 — `screenshotWithViews()` / `previewInfo()` / `startTestServer()` in
+  `e2e/helpers.ts` + a CLAUDE.md line — because `page.screenshot()` can't see
+  WebContentsViews, so preview UI couldn't be verified by looking.

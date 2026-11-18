@@ -1,5 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { _electron as electron, expect, type ElectronApplication, type Locator, type Page } from "@playwright/test";
@@ -144,4 +146,74 @@ export async function runInPane(page: Page, pane: Locator, command: string, expe
   await page.keyboard.type(command);
   await page.keyboard.press("Enter");
   await expect.poll(() => paneFlatText(pane), { timeout: 10_000 }).toMatch(expectText);
+}
+
+/**
+ * Screenshot of the whole window *including* native WebContentsViews (previews).
+ * `page.screenshot()` only captures the app's own page; previews are separate
+ * layers, so this composites each visible view's capture at its bounds.
+ */
+export async function screenshotWithViews(app: ElectronApplication, path: string): Promise<void> {
+  const b64 = await app.evaluate(async ({ BrowserWindow, nativeImage, WebContentsView }) => {
+    const win = BrowserWindow.getAllWindows()[0];
+    if (!win) throw new Error("no window");
+    const base = await win.webContents.capturePage();
+    const { width: W, height: H } = base.getSize();
+    const scale = W / win.getContentBounds().width;
+    const out = Buffer.from(base.toBitmap());
+    for (const child of win.contentView.children) {
+      if (!(child instanceof WebContentsView) || child.webContents === win.webContents || !child.getVisible()) continue;
+      const b = child.getBounds();
+      const img = await child.webContents.capturePage();
+      const { width: w, height: h } = img.getSize();
+      if (w === 0 || h === 0) continue;
+      const bmp = img.toBitmap();
+      const ox = Math.round(b.x * scale);
+      const oy = Math.round(b.y * scale);
+      const cols = Math.max(0, Math.min(w, W - ox));
+      for (let y = 0; y < h && oy + y < H; y++) bmp.copy(out, ((oy + y) * W + ox) * 4, y * w * 4, y * w * 4 + cols * 4);
+    }
+    return nativeImage.createFromBitmap(out, { width: W, height: H, scaleFactor: scale }).toPNG().toString("base64");
+  });
+  mkdirSync(SCREENS, { recursive: true });
+  writeFileSync(path, Buffer.from(b64, "base64"));
+}
+
+/** The preview webContents of a session (by its partition), as seen from main. */
+export async function previewInfo(app: ElectronApplication, sessionId: string): Promise<{ url: string; text: string; visible: boolean } | null> {
+  return app.evaluate(async ({ BrowserWindow, session, WebContentsView }, id) => {
+    const ses = session.fromPartition(`persist:agentmob-${id}`);
+    const win = BrowserWindow.getAllWindows()[0];
+    const view = win?.contentView.children.find(
+      (c): c is InstanceType<typeof WebContentsView> => c instanceof WebContentsView && c.webContents.session === ses,
+    );
+    if (!view) return null;
+    const text = await view.webContents.executeJavaScript("document.body ? document.body.innerText : ''").catch(() => "");
+    return { url: view.webContents.getURL(), text: String(text), visible: view.getVisible() };
+  }, sessionId);
+}
+
+/**
+ * A tiny local web app for preview tests. `/` shows the cookie and the port;
+ * `/set?v=x` sets cookie `who=x`; `/link` has an http link and a file: link.
+ */
+export async function startTestServer(): Promise<{ port: number; url: string; close: () => Promise<void> }> {
+  const server = createServer((req: IncomingMessage, res: ServerResponse) => {
+    const u = new URL(req.url ?? "/", "http://localhost");
+    const headers: Record<string, string> = { "content-type": "text/html; charset=utf-8" };
+    if (u.pathname === "/set") headers["set-cookie"] = `who=${encodeURIComponent(u.searchParams.get("v") ?? "")}; Path=/`;
+    const cookie = req.headers.cookie ?? "";
+    const body =
+      u.pathname === "/link"
+        ? `<a id="web" href="/second">second</a> <a id="file" href="file:///etc/passwd">file</a>`
+        : `<h1>AgentMob test page ${u.pathname}</h1><p id="cookie">cookie=[${cookie}]</p>`;
+    res.writeHead(200, headers).end(`<!doctype html><title>test ${u.pathname}</title><body style="font:16px sans-serif;background:#fff">${body}</body>`);
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+  const port = (server.address() as AddressInfo).port;
+  return {
+    port,
+    url: `http://localhost:${port}`,
+    close: () => new Promise<void>((r) => server.close(() => r())),
+  };
 }

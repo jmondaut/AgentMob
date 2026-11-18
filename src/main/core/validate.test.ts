@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isAbsolutePath, isTermId, isTermSize, parseCreateSession, parseTerminalOpen, sanitizeStoredState } from "./validate";
+import { parseBounds, isAbsolutePath, isTermId, isTermSize, parseCreateSession, parseTerminalOpen, sanitizeStoredState } from "./validate";
 
 describe("parseCreateSession", () => {
   it("accepts both request kinds", () => {
@@ -77,5 +77,14 @@ describe("sanitizeStoredState", () => {
   it("survives garbage", () => {
     expect(sanitizeStoredState(null)).toEqual({ repos: [], sessions: [] });
     expect(sanitizeStoredState({ repos: "x", sessions: 5 })).toEqual({ repos: [], sessions: [] });
+  });
+});
+
+describe("parseBounds", () => {
+  it("accepts four finite numbers and rejects the rest", () => {
+    expect(parseBounds({ x: 1, y: 2, width: 300, height: 200 })).toEqual({ x: 1, y: 2, width: 300, height: 200 });
+    for (const bad of [null, {}, { x: 1, y: 2, width: -1, height: 2 }, { x: Number.NaN, y: 0, width: 1, height: 1 }, { x: "1", y: 0, width: 1, height: 1 }, { x: 0, y: 0, width: 1e9, height: 1 }]) {
+      expect(parseBounds(bad), JSON.stringify(bad)).toBeNull();
+    }
   });
 });

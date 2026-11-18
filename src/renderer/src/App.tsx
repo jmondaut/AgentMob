@@ -6,6 +6,7 @@ import { Sidebar } from "./Sidebar";
 import { Tile } from "./Tile";
 import { useAppState } from "./useAppState";
 import { useStatus } from "./useStatus";
+import { OverlayContext } from "./overlay";
 
 /** Cmd+Enter (SPEC §3 focus mode): one key maximises the focused tile, same key restores. */
 const isFocusKey = (e: KeyboardEvent) => e.key === "Enter" && e.metaKey && !e.shiftKey && !e.altKey && !e.ctrlKey;
@@ -61,6 +62,7 @@ export function App() {
   };
 
   return (
+    <OverlayContext.Provider value={dialogRepo !== null}>
     <div className="app" data-testid="app-root">
       <Sidebar
         state={state}
@@ -107,5 +109,6 @@ export function App() {
 
       {dialogRepo && <NewSessionDialog repo={dialogRepo} sessions={state.sessions} onClose={() => setDialogRepo(null)} />}
     </div>
+    </OverlayContext.Provider>
   );
 }

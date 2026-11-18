@@ -9,6 +9,8 @@ import { claimTerminal, initTerminalBus } from "./terminalBus";
 interface Props {
   readonly sessionId: string;
   readonly pane: PaneKind;
+  /** A link was clicked: `external` when Cmd/Ctrl was held (SPEC §6). */
+  readonly onLink: (url: string, external: boolean) => void;
 }
 
 const THEME = {
@@ -19,8 +21,13 @@ const THEME = {
 };
 
 /** One xterm.js terminal attached (through main) to a session pane's tmux session. */
-export function TerminalPane({ sessionId, pane }: Props) {
+export function TerminalPane({ sessionId, pane, onLink }: Props) {
   const host = useRef<HTMLDivElement>(null);
+  // Latest callback without re-creating the terminal when it changes.
+  const linkRef = useRef(onLink);
+  useEffect(() => {
+    linkRef.current = onLink;
+  }, [onLink]);
   const [status, setStatus] = useState<"connecting" | "live" | "exited" | "error">("connecting");
   const [error, setError] = useState("");
   const [generation, setGeneration] = useState(0);
@@ -36,12 +43,16 @@ export function TerminalPane({ sessionId, pane }: Props) {
       scrollback: 10_000,
       theme: THEME,
       allowProposedApi: false,
+      // OSC 8 hyperlinks (SPEC §6): same handling as plain-text URLs.
+      linkHandler: {
+        activate: (event, text) => linkRef.current(text, event.metaKey || event.ctrlKey),
+        allowNonHttpProtocols: false,
+      },
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
-    // Link handling lands with the preview pane (iteration 5); until then a click
-    // does nothing rather than trying a (denied) window.open.
-    term.loadAddon(new WebLinksAddon(() => undefined));
+    // Plain-text URLs: click → this tile's Preview; Cmd/Ctrl+click → Chrome.
+    term.loadAddon(new WebLinksAddon((event, uri) => linkRef.current(uri, event.metaKey || event.ctrlKey)));
     term.open(el);
     fit.fit();
 

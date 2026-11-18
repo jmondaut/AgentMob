@@ -84,3 +84,13 @@ export function sanitizeStoredState(raw: unknown): { repos: Repo[]; sessions: Se
 export function isSessionId(x: unknown): x is string {
   return typeof x === "string" && /^[0-9a-f]{10}$/.test(x);
 }
+
+/** Preview bounds from the renderer: four finite numbers in a sane range. */
+export function parseBounds(x: unknown): { x: number; y: number; width: number; height: number } | null {
+  if (!isRecord(x)) return null;
+  const vals = [x.x, x.y, x.width, x.height];
+  if (!vals.every((v) => typeof v === "number" && Number.isFinite(v) && v >= -10_000 && v <= 100_000)) return null;
+  const [bx, by, w, h] = vals as number[];
+  if ((w ?? -1) < 0 || (h ?? -1) < 0) return null;
+  return { x: bx ?? 0, y: by ?? 0, width: w ?? 0, height: h ?? 0 };
+}
