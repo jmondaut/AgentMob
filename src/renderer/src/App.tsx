@@ -5,6 +5,7 @@ import { NewSessionDialog } from "./NewSessionDialog";
 import { Sidebar } from "./Sidebar";
 import { Tile } from "./Tile";
 import { useAppState } from "./useAppState";
+import { useStatus } from "./useStatus";
 
 /** Cmd+Enter (SPEC §3 focus mode): one key maximises the focused tile, same key restores. */
 const isFocusKey = (e: KeyboardEvent) => e.key === "Enter" && e.metaKey && !e.shiftKey && !e.altKey && !e.ctrlKey;
@@ -12,6 +13,7 @@ const isFocusKey = (e: KeyboardEvent) => e.key === "Enter" && e.metaKey && !e.sh
 export function App() {
   const { versions } = window.agentmob;
   const { state, loaded } = useAppState();
+  const statuses = useStatus();
   const [dialogRepo, setDialogRepo] = useState<Repo | null>(null);
   const [notice, setNotice] = useState("");
   const [focusedId, setFocusedId] = useState<string | null>(null);
@@ -62,6 +64,7 @@ export function App() {
     <div className="app" data-testid="app-root">
       <Sidebar
         state={state}
+        statuses={statuses}
         loaded={loaded}
         notice={notice}
         onAddRepo={() => void addRepo()}
@@ -84,6 +87,7 @@ export function App() {
           <div className="tile-slot" key={s.id} hidden={!!maximized && maximized.id !== s.id}>
             <Tile
               session={s}
+              status={statuses[s.id] ?? "unknown"}
               maximized={maximized?.id === s.id}
               onFocus={() => setFocusedId(s.id)}
               onToggleMaximize={() => toggleMaximize(s.id)}

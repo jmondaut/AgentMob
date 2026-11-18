@@ -4,8 +4,11 @@ import { app, BrowserWindow, type WebContents } from "electron";
 import { isAppUrl } from "./core/navigation";
 import { parsePresetOverrides } from "./core/presets";
 import { APP_VERSION_ARG } from "@shared/types";
+import { defaultClaudeSettingsPath, HookInstaller } from "./hookInstaller";
 import { registerIpc } from "./ipc";
 import { Sessions } from "./sessions";
+import { StatusServer } from "./statusServer";
+import { StatusTracker } from "./statusTracker";
 import { Store } from "./store";
 import { Terminals } from "./terminals";
 import { TmuxHost } from "./tmuxHost";
@@ -36,6 +39,19 @@ const refreshMs = (() => {
   const v = devOverrides ? Number(process.env.AGENTMOB_REFRESH_MS) : Number.NaN;
   return Number.isInteger(v) && v >= 100 ? v : 3000;
 })();
+
+const devNumber = (name: string, fallback: number, min: number): number => {
+  const v = devOverrides ? Number(process.env[name]) : Number.NaN;
+  return Number.isInteger(v) && v >= min ? v : fallback;
+};
+// Heuristic status timing (SPEC §4): poll the agent panes, "quiet" after N ms.
+const statusPollMs = devNumber("AGENTMOB_STATUS_POLL_MS", 1000, 100);
+const quietMs = devNumber("AGENTMOB_QUIET_MS", 2000, 200);
+// Claude Code settings file the hook installer edits (tests point it at a temp file).
+const claudeSettingsPath =
+  devOverrides && process.env.AGENTMOB_CLAUDE_SETTINGS?.startsWith("/")
+    ? process.env.AGENTMOB_CLAUDE_SETTINGS
+    : defaultClaudeSettingsPath();
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -98,9 +114,17 @@ void app.whenReady().then(async () => {
   const userData = app.getPath("userData");
   const tmux = new TmuxHost(userData, devOverrides ? process.env.AGENTMOB_TMUX_SOCKET : undefined);
   await tmux.reloadConfigIfRunning();
-  const sessions = new Sessions({ store: new Store(userData), tmux, paneCommand, presetOverrides });
-  const terminals = new Terminals(tmux, paneCommand);
-  registerIpc({ getWindow: () => mainWindow, rendererEntryUrl, sessions, terminals });
+  const hooks = new HookInstaller(userData, claudeSettingsPath);
+  hooks.writeScript();
+  let tracker: StatusTracker | null = null;
+  const statusServer = new StatusServer(userData, (id, state) => tracker?.hookUpdate(id, state) ?? false);
+  await statusServer.start();
+  const panes = { paneCommand, statusUrl: () => statusServer.url };
+  const sessions = new Sessions({ store: new Store(userData), tmux, panes, presetOverrides });
+  const terminals = new Terminals(tmux, panes);
+  tracker = new StatusTracker(tmux, () => sessions.state().sessions, { pollMs: statusPollMs, quietMs });
+  registerIpc({ getWindow: () => mainWindow, rendererEntryUrl, sessions, terminals, status: tracker, hooks });
+  tracker.start();
   void sessions.sync();
   const timer = setInterval(() => void sessions.sync(), refreshMs);
 
@@ -110,6 +134,8 @@ void app.whenReady().then(async () => {
   });
   app.on("before-quit", () => {
     clearInterval(timer);
+    tracker?.stop();
+    statusServer.close();
     terminals.closeAll();
   });
 });

@@ -6,7 +6,9 @@ import type { Result } from "@shared/types";
 import { isAppUrl } from "./core/navigation";
 import { isAbsolutePath, isSessionId, isTermId, isTermSize, parseCreateSession, parseTerminalOpen } from "./core/validate";
 import { isLaunchableAgent } from "./core/presets";
+import type { HookInstaller } from "./hookInstaller";
 import type { Sessions } from "./sessions";
+import type { StatusTracker } from "./statusTracker";
 import type { Terminals } from "./terminals";
 
 interface Deps {
@@ -14,12 +16,14 @@ interface Deps {
   readonly rendererEntryUrl: string;
   readonly sessions: Sessions;
   readonly terminals: Terminals;
+  readonly status: StatusTracker;
+  readonly hooks: HookInstaller;
 }
 
 const fail = <T>(error: string): Result<T> => ({ ok: false, error });
 
 export function registerIpc(deps: Deps): void {
-  const { sessions, terminals } = deps;
+  const { sessions, terminals, status, hooks } = deps;
 
   const trusted = (e: IpcMainEvent | IpcMainInvokeEvent): boolean => {
     const win = deps.getWindow();
@@ -70,6 +74,33 @@ export function registerIpc(deps: Deps): void {
     isSessionId(id) && isLaunchableAgent(agent) ? sessions.launch(id, agent) : fail("bad request"),
   );
 
+  handle(IPC.statusGet, () => status.get());
+
+  handle(IPC.hooksStatus, () => hooks.status());
+
+  // Consent comes from a native dialog shown by main: the renderer can only ask.
+  handle(IPC.hooksInstall, async () => {
+    const win = deps.getWindow();
+    if (!win) return null;
+    const { response } = await dialog.showMessageBox(win, {
+      type: "question",
+      buttons: ["Install", "Cancel"],
+      defaultId: 0,
+      cancelId: 1,
+      message: "Install the AgentMob status hook for Claude Code?",
+      detail:
+        `AgentMob will add hooks for UserPromptSubmit, PreToolUse, Notification and Stop to ${hooks.settingsPath} ` +
+        "(a backup is kept next to it). The hook only reports busy / waiting / idle to AgentMob, and does nothing " +
+        "outside AgentMob's panes. Your other settings and hooks are left as they are.",
+    });
+    if (response !== 0) return null;
+    try {
+      return hooks.install();
+    } catch (err) {
+      return fail(err instanceof Error ? err.message : String(err));
+    }
+  });
+
   handle(IPC.termOpen, async (e, raw) => {
     const req = parseTerminalOpen(raw);
     if (!req.ok) return req;
@@ -93,8 +124,10 @@ export function registerIpc(deps: Deps): void {
     if (isTermId(termId)) terminals.close(e.sender, termId);
   });
 
-  sessions.onChanged((state) => {
+  const push = (channel: string, payload: unknown) => {
     const win = deps.getWindow();
-    if (win && !win.isDestroyed()) win.webContents.send(IPC.stateChanged, state);
-  });
+    if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
+  };
+  sessions.onChanged((state) => push(IPC.stateChanged, state));
+  status.onChanged((map) => push(IPC.statusChanged, map));
 }

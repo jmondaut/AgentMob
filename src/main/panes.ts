@@ -6,11 +6,24 @@ import { tmuxSessionName } from "./core/sessions";
 
 export type PaneSpec = Omit<AttachSpec, "socket" | "configPath">;
 
-export function paneSpec(session: Session, pane: PaneKind, paneCommand: readonly string[] | undefined): PaneSpec {
+export interface PaneOptions {
+  /** Pane command override (dev/test only). */
+  readonly paneCommand: readonly string[] | undefined;
+  /** Status server URL exported as AGENTMOB_STATUS_URL (SPEC §4). */
+  readonly statusUrl: () => string | undefined;
+}
+
+export function paneSpec(session: Session, pane: PaneKind, opts: PaneOptions): PaneSpec {
+  const paneCommand = opts.paneCommand;
+  const statusUrl = opts.statusUrl();
   return {
     sessionName: tmuxSessionName(session.id, pane),
     cwd: session.worktreePath,
-    env: { PORT: String(session.port), AGENTMOB_SESSION_ID: session.id },
+    env: {
+      PORT: String(session.port),
+      AGENTMOB_SESSION_ID: session.id,
+      ...(statusUrl ? { AGENTMOB_STATUS_URL: statusUrl } : {}),
+    },
     ...(paneCommand ? { command: paneCommand } : {}),
   };
 }

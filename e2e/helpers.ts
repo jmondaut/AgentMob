@@ -7,6 +7,7 @@ import { _electron as electron, expect, type ElectronApplication, type Locator, 
 export const ROOT = resolve(__dirname, "..");
 export const SCREENS = join(ROOT, ".artifacts/screens");
 export const TEST_SOCKET = "agentmob-test";
+export const FAKE_AGENT = join(ROOT, "scripts", "fake-agent.sh");
 
 export interface Launched {
   app: ElectronApplication;
@@ -34,6 +35,8 @@ export function tempDir(prefix: string): string {
  */
 export async function launchApp(opts: LaunchOptions = {}): Promise<Launched> {
   const userData = opts.userData ?? tempDir("agentmob-e2e-");
+  // Never let a test touch the real ~/.claude/settings.json.
+  const claudeSettings = join(userData, "claude-settings.json");
   const app = await electron.launch({
     // The project dir, not out/main/index.js: Electron then reads package.json
     // (name, version, "main": out/main/index.js) like the real app does.
@@ -46,6 +49,7 @@ export async function launchApp(opts: LaunchOptions = {}): Promise<Launched> {
       AGENTMOB_SHELL: "/bin/bash --noprofile --norc",
       BASH_SILENCE_DEPRECATION_WARNING: "1",
       PS1: "$ ",
+      AGENTMOB_CLAUDE_SETTINGS: claudeSettings,
       ELECTRON_RENDERER_URL: "", // always the built renderer, never a dev server
       ...opts.env,
     },
@@ -95,6 +99,13 @@ export function makeTempRepo(name = "demo"): { root: string; repo: string } {
   git("add", ".");
   git("commit", "-q", "-m", "init");
   return { root, repo };
+}
+
+/** Makes native message boxes answer with button `response` (0 = first button). */
+export async function stubMessageBox(app: ElectronApplication, response: number): Promise<void> {
+  await app.evaluate(({ dialog }, r) => {
+    Object.assign(dialog, { showMessageBox: async () => ({ response: r, checkboxChecked: false }) });
+  }, response);
 }
 
 /** Makes the next "Add repo" folder picker return `dir` (no native dialog in tests). */

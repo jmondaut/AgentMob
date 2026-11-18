@@ -8,7 +8,7 @@ import { isShellCommand } from "./core/tmux";
 import { branchNameError, sessionIdFor, worktreePathFor } from "./core/sessions";
 import { setVisibility, syncSessions, type DiscoveredRepo } from "./core/sync";
 import { addWorktree, listWorktrees, mainWorktreeOf } from "./git";
-import { paneSpec } from "./panes";
+import { paneSpec, type PaneOptions } from "./panes";
 import type { Store } from "./store";
 import type { TmuxHost } from "./tmuxHost";
 
@@ -19,8 +19,7 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export interface SessionsDeps {
   readonly store: Store;
   readonly tmux: TmuxHost;
-  /** Pane command override (dev/test only). */
-  readonly paneCommand: readonly string[] | undefined;
+  readonly panes: PaneOptions;
   /** Preset command overrides (dev/test only). */
   readonly presetOverrides: Partial<Record<LaunchableAgent, string>>;
   readonly now?: () => number;
@@ -117,7 +116,7 @@ export class Sessions {
     const session = this.get(id);
     if (!session) return fail("unknown session");
     try {
-      const spec = paneSpec(session, "agent", this.deps.paneCommand);
+      const spec = paneSpec(session, "agent", this.deps.panes);
       await this.deps.tmux.ensureSession(spec);
       // Only type into a shell prompt — never into an agent or editor already running.
       const running = await this.deps.tmux.paneCommand(spec.sessionName);

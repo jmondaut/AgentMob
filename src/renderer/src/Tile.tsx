@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { AGENT_LABELS, LAUNCHABLE_AGENTS, type Session } from "@shared/types";
+import { AGENT_LABELS, LAUNCHABLE_AGENTS, type AgentStatus, type Session } from "@shared/types";
 import { Split } from "./Split";
 import { TerminalPane } from "./TerminalPane";
 
 interface Props {
   readonly session: Session;
+  readonly status: AgentStatus;
   readonly maximized: boolean;
   readonly onFocus: () => void;
   readonly onToggleMaximize: () => void;
@@ -13,7 +14,7 @@ interface Props {
 const SHORT: Record<(typeof LAUNCHABLE_AGENTS)[number], string> = { claude: "Claude", copilot: "Copilot", codex: "Codex" };
 
 /** One session: header, agent pane above shell pane on the left, preview on the right. */
-export function Tile({ session, maximized, onFocus, onToggleMaximize }: Props) {
+export function Tile({ session, status, maximized, onFocus, onToggleMaximize }: Props) {
   const [shellCollapsed, setShellCollapsed] = useState(false);
   const [previewCollapsed, setPreviewCollapsed] = useState(false);
   const [error, setError] = useState("");
@@ -56,6 +57,7 @@ export function Tile({ session, maximized, onFocus, onToggleMaximize }: Props) {
       onMouseDownCapture={onFocus}
     >
       <header className="tile-header" data-testid="tile-header" title={session.worktreePath}>
+        <span className={`status-dot status-${status}`} data-testid="tile-status" data-status={status} />
         <span className="tile-title">{title}</span>
         <span className="tile-actions">
           {LAUNCHABLE_AGENTS.map((a) => (

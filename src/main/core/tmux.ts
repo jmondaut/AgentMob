@@ -86,6 +86,15 @@ export function isShellCommand(command: string): boolean {
   return SHELLS.has(name);
 }
 
+/** The visible screen of a session's pane, plain text (for status heuristics). */
+export function captureScreenArgs(socket: string, sessionName: string): string[] {
+  return ["-L", socket, "capture-pane", "-p", "-J", "-t", `=${sessionName}:`];
+}
+
+export function listSessionsArgs(socket: string): string[] {
+  return ["-L", socket, "list-sessions", "-F", "#{session_name}"];
+}
+
 /** History above the visible screen, with escape sequences, joined wrapped lines. */
 export function captureHistoryArgs(socket: string, sessionName: string): string[] {
   return ["-L", socket, "capture-pane", "-p", "-e", "-J", "-S", "-", "-E", "-1", "-t", `=${sessionName}:`];

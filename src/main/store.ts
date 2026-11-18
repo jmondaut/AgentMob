@@ -1,8 +1,9 @@
 // AppState persistence: `<userData>/state.json`, written atomically.
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { AppState, Repo, Session } from "@shared/types";
 import { sanitizeStoredState } from "./core/validate";
+import { writeFileAtomic } from "./fsutil";
 
 interface StateFile {
   readonly version: 1;
@@ -43,8 +44,6 @@ export class Store {
 
   private save(): void {
     mkdirSync(dirname(this.file), { recursive: true });
-    const tmp = `${this.file}.tmp`;
-    writeFileSync(tmp, JSON.stringify(this.state, null, 2));
-    renameSync(tmp, this.file);
+    writeFileAtomic(this.file, JSON.stringify(this.state, null, 2), 0o600);
   }
 }

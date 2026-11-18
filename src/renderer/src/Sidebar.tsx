@@ -1,7 +1,17 @@
-import { AGENT_LABELS, type AppState, type Repo, type Session } from "@shared/types";
+import { AGENT_LABELS, type AgentStatus, type AppState, type Repo, type Session, type StatusMap } from "@shared/types";
+import { attentionOrder } from "@shared/attention";
+import { HookBanner } from "./HookBanner";
+
+const STATUS_LABEL: Record<AgentStatus, string> = {
+  busy: "Busy",
+  waiting: "Waiting for input",
+  idle: "Idle",
+  unknown: "Status unknown",
+};
 
 interface Props {
   readonly state: AppState;
+  readonly statuses: StatusMap;
   readonly loaded: boolean;
   readonly notice: string;
   readonly onAddRepo: () => void;
@@ -11,8 +21,10 @@ interface Props {
 }
 
 /** Repos and their sessions: status dot, name, agent, branch, eye toggle (SPEC §3). */
-export function Sidebar({ state, loaded, notice, onAddRepo, onNewSession, onSelect, onToggleVisible }: Props) {
-  const sessions = [...state.sessions].sort((a, b) => a.slot - b.slot);
+export function Sidebar({ state, statuses, loaded, notice, onAddRepo, onNewSession, onSelect, onToggleVisible }: Props) {
+  const statusOf = (s: Session): AgentStatus => statuses[s.id] ?? "unknown";
+  const sessions = attentionOrder(state.sessions, statusOf);
+  const needsHook = state.sessions.some((s) => s.agent === "claude");
   return (
     <aside className="sidebar" data-testid="sidebar">
       <div className="brand">AgentMob</div>
@@ -20,6 +32,7 @@ export function Sidebar({ state, loaded, notice, onAddRepo, onNewSession, onSele
         + Add repo
       </button>
       {notice && <p className="sidebar-notice">{notice}</p>}
+      <HookBanner needed={needsHook} />
 
       {state.repos.map((repo) => (
         <div className="repo" key={repo.path} data-testid="repo" data-repo={repo.name}>
@@ -35,15 +48,16 @@ export function Sidebar({ state, loaded, notice, onAddRepo, onNewSession, onSele
             .filter((s) => s.repoPath === repo.path)
             .map((s) => (
               <div
-                className={`session-row${s.visible ? "" : " session-hidden"}`}
+                className={`session-row${s.visible ? "" : " session-hidden"}${statusOf(s) === "waiting" ? " session-waiting" : ""}`}
                 key={s.id}
                 data-testid="session-row"
                 data-session-id={s.id}
                 data-branch={s.branch}
                 data-visible={s.visible}
+                data-status={statusOf(s)}
                 onClick={() => onSelect(s)}
               >
-                <span className="status-dot status-unknown" title="Status: unknown" />
+                <span className={`status-dot status-${statusOf(s)}`} title={STATUS_LABEL[statusOf(s)]} data-testid="status-dot" />
                 <span className="session-name">Session {s.slot + 1}</span>
                 <span className="session-agent">{AGENT_LABELS[s.agent]}</span>
                 <button

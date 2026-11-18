@@ -6,6 +6,9 @@
 //   node scripts/verify.mjs            all steps
 //   node scripts/verify.mjs --from e2e  resume from a step (after fixing it)
 import { spawnSync } from "node:child_process";
+import { existsSync, statSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -30,20 +33,33 @@ if (start === -1) {
   process.exit(2);
 }
 
+// Tests must never write the user's real Claude Code settings (iter-03): the hook
+// installer is pointed at a temp file in e2e. Prove it on every run.
+const realClaudeSettings = join(homedir(), ".claude", "settings.json");
+const mtime = () => (existsSync(realClaudeSettings) ? statSync(realClaudeSettings).mtimeMs : null);
+const settingsBefore = mtime();
+
 const results = [];
 let failed = null;
 for (const [name, cmd, args] of steps.slice(start)) {
   const t = Date.now();
   const r = spawnSync(cmd, args, { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
   const out = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim();
-  const last = out.split("\n").filter((l) => l.trim()).pop() ?? "";
   const ok = r.status === 0;
+  const lines = out.split("\n").filter((l) => l.trim());
+  // On failure, show the first line that says what failed, not a "N passed" summary.
+  const last = (ok ? lines.pop() : lines.find((l) => /\b(failed|error|✗|✘)\b|✘|✗/i.test(l)) ?? lines.pop()) ?? "";
   results.push({ name, ok, ms: Date.now() - t, note: last.slice(0, 100) });
   if (!ok) {
     failed = name;
     console.log(`\n── ${name} failed — last 60 lines ──\n${out.split("\n").slice(-60).join("\n")}\n`);
     break;
   }
+}
+
+if (!failed && mtime() !== settingsBefore) {
+  failed = "claude-settings";
+  results.push({ name: "settings", ok: false, ms: 0, note: `${realClaudeSettings} changed during verify — a test wrote to it` });
 }
 
 // Never leave the e2e tmux server behind.

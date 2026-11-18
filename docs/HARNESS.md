@@ -17,9 +17,10 @@ wrong (logged in `.artifacts/harness-log.jsonl`).
 | `PostToolUseFailure` → `friction-log.mjs` | hook | Logs failed tool calls for the retro |
 | `Stop` → `stop-gate.mjs` | hook | If `src/` changed, typecheck + unit tests must pass before Claude stops |
 | `scripts/check-security.mjs` | script | Whole-tree scan for the same security rules (used by `/verify`) |
-| `scripts/verify.mjs` (`npm run verify`) | script | All verification steps in order, stops at the first failure, `--from <step>` to resume, always kills the `agentmob-test` tmux server |
+| `scripts/verify.mjs` (`npm run verify`) | script | All verification steps in order, stops at the first failure, `--from <step>` to resume, always kills the `agentmob-test` tmux server, fails if the real `~/.claude/settings.json` changed during the run |
 | `scripts/check-hooks.mjs` | script | Hook self-test: sample payloads → expected allow/block exit codes (used by `/verify`, `/harness-retro`) |
 | `scripts/check-dev.mjs` | script | `npm run dev` comes up and Electron stays up without errors (used by `/verify`) |
+| `scripts/fake-agent.sh` | script | Simulated agent for tests: fires Claude hook events from a settings file, streams output, asks (y/n) |
 | `scripts/check-native.mjs` | script | node-pty spawns under Electron's runtime (first step of `test:e2e`) |
 | `/iterate` | skill | Plan → build → verify → retro → commit for one roadmap iteration |
 | `/verify` | skill | Runs `scripts/verify.mjs`, then reads every screenshot against SPEC §3 and the iteration's "Done when" |
@@ -52,3 +53,8 @@ wrong (logged in `.artifacts/harness-log.jsonl`).
   because both cost a failed e2e run.
 - v3 — iter-02 — typecheck-on-edit: identical error list within 2 min → one-line
   pointer — because a 6-file batch printed the same preload error 6 times.
+- v4 — iter-03 — `verify.mjs` guards the real `~/.claude/settings.json` (mtime
+  must not change) — because iteration 3 added code that edits it and tests must
+  only ever touch a temp copy. Failure notes now show the failing line — because a
+  failed e2e step was summarised as "19 passed".
+- v4 — iter-03 — `scripts/fake-agent.sh` added (planned in CLAUDE.md since v0).

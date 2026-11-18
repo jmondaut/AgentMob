@@ -41,7 +41,7 @@ screenshot of 2 tiles.
 **Done when:** a worktree created with `git worktree add` in a shell shows up within
 the refresh interval; hiding then showing a tile keeps its terminal state.
 
-## Iteration 3 — Status detection  · status: todo
+## Iteration 3 — Status detection  · status: done
 - Local status server in main (localhost, random port, token).
 - `scripts/fake-agent.sh` to simulate busy / waiting / idle output and hook calls,
   used by tests instead of real agents.
@@ -79,5 +79,6 @@ replaces the first; other sessions are unaffected.
 ## Later (not scheduled)
 Packaging a signed `.app` (electron-builder) · `npm audit` picomatch ReDoS in dev
 tooling (re-check when a fixed version ships) · pty output flow control
-(pause node-pty when the renderer falls behind) · Notifications for waiting sessions · PR/CI status via `gh` · worktree removal + storage
+(pause node-pty when the renderer falls behind) · "Uninstall status hook" button
+(`uninstallHooks` exists) · Notifications for waiting sessions · PR/CI status via `gh` · worktree removal + storage
 cleanup · command palette · Copilot CLI hooks if supported.

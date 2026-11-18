@@ -6,7 +6,7 @@ import type { WebContents } from "electron";
 import type { PaneKind, Session } from "@shared/types";
 import { IPC } from "@shared/ipc";
 import { historyReplay } from "./core/tmux";
-import { paneSpec } from "./panes";
+import { paneSpec, type PaneOptions } from "./panes";
 import type { TmuxHost } from "./tmuxHost";
 
 interface Live {
@@ -31,12 +31,11 @@ export class Terminals {
 
   constructor(
     private readonly tmux: TmuxHost,
-    /** Extra pane command (dev/test only), e.g. a plain bash for e2e. */
-    private readonly paneCommand: readonly string[] | undefined,
+    private readonly panes: PaneOptions,
   ) {}
 
   async open(owner: WebContents, session: Session, pane: PaneKind, cols: number, rows: number): Promise<string> {
-    const spec = paneSpec(session, pane, this.paneCommand);
+    const spec = paneSpec(session, pane, this.panes);
     const name = spec.sessionName;
     const key = `${owner.id}:${session.id}:${pane}`;
     // A second attach to the same pane from the same window replaces the first.

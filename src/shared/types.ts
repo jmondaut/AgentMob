@@ -5,6 +5,8 @@ export const APP_VERSION_ARG = "--agentmob-app-version=";
 
 export type AgentKind = "claude" | "copilot" | "codex" | "shell";
 export type PaneKind = "agent" | "shell";
+export type AgentStatus = "busy" | "waiting" | "idle" | "unknown";
+export type StatusMap = Readonly<Record<string, AgentStatus>>;
 export type LaunchableAgent = Exclude<AgentKind, "shell">;
 export const LAUNCHABLE_AGENTS: readonly LaunchableAgent[] = ["claude", "copilot", "codex"];
 
@@ -68,6 +70,11 @@ export interface TerminalOpenRequest {
 
 export type Unsubscribe = () => void;
 
+export interface HookInstallStatus {
+  readonly installed: boolean;
+  readonly settingsPath: string;
+}
+
 /** The API the preload script exposes as `window.agentmob`. Small and typed on purpose. */
 export interface AgentmobApi {
   readonly platform: string;
@@ -89,6 +96,16 @@ export interface AgentmobApi {
     setVisible(sessionId: string, visible: boolean): Promise<Result<null>>;
     /** Types the agent's launch command into the session's agent pane. */
     launch(sessionId: string, agent: LaunchableAgent): Promise<Result<null>>;
+  };
+  readonly status: {
+    get(): Promise<StatusMap>;
+    onChanged(cb: (statuses: StatusMap) => void): Unsubscribe;
+  };
+  readonly hooks: {
+    /** Is AgentMob's Claude Code status hook installed in the user's settings? */
+    status(): Promise<HookInstallStatus>;
+    /** Asks for consent (native dialog in main), then installs. `null` = declined. */
+    install(): Promise<Result<HookInstallStatus> | null>;
   };
   readonly terminals: {
     /** Attaches a terminal to a session pane; resolves to a terminal id. */

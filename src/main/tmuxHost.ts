@@ -7,6 +7,8 @@ import * as pty from "node-pty";
 import {
   attachArgs,
   captureHistoryArgs,
+  captureScreenArgs,
+  listSessionsArgs,
   detachedArgs,
   paneCommandArgs,
   sendKeysArgs,
@@ -58,6 +60,17 @@ export class TmuxHost {
       // Created concurrently (e.g. the tile attached meanwhile): that's what we wanted.
       if (!(await this.hasSession(spec.sessionName))) throw e;
     }
+  }
+
+  /** Visible screen text of a session's pane ("" if it doesn't exist). */
+  async captureScreen(name: string): Promise<string> {
+    return this.run(captureScreenArgs(this.socket, name)).catch(() => "");
+  }
+
+  /** Names of all sessions on AgentMob's server (empty when no server runs). */
+  async listSessions(): Promise<Set<string>> {
+    const out = await this.run(listSessionsArgs(this.socket)).catch(() => "");
+    return new Set(out.split("\n").map((l) => l.trim()).filter(Boolean));
   }
 
   /** Foreground command of the session's pane, e.g. "bash" or "node". */

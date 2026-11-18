@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
-import { APP_VERSION_ARG, type AgentmobApi, type AppState, type Unsubscribe } from "@shared/types";
+import { APP_VERSION_ARG, type AgentmobApi, type AppState, type StatusMap, type Unsubscribe } from "@shared/types";
 import { IPC } from "@shared/ipc";
 
 // Sandboxed preload: only `electron` is available here. Each capability is a named,
@@ -35,6 +35,14 @@ const api: AgentmobApi = {
     create: (req) => ipcRenderer.invoke(IPC.sessionsCreate, req),
     setVisible: (sessionId, visible) => ipcRenderer.invoke(IPC.sessionsSetVisible, sessionId, visible),
     launch: (sessionId, agent) => ipcRenderer.invoke(IPC.sessionsLaunch, sessionId, agent),
+  }),
+  status: Object.freeze({
+    get: () => ipcRenderer.invoke(IPC.statusGet),
+    onChanged: (cb: (m: StatusMap) => void) => subscribe(IPC.statusChanged, cb),
+  }),
+  hooks: Object.freeze({
+    status: () => ipcRenderer.invoke(IPC.hooksStatus),
+    install: () => ipcRenderer.invoke(IPC.hooksInstall),
   }),
   terminals: Object.freeze({
     open: (req) => ipcRenderer.invoke(IPC.termOpen, req),
