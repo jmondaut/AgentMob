@@ -1,6 +1,7 @@
 // Runtime validation of IPC payloads. Types say what the renderer *should* send;
 // these functions check what it *did* send before main acts on it.
 import { clampPerPage, MAX_PER_PAGE, MIN_PER_PAGE } from "@shared/layout";
+import { normalizeName } from "@shared/names";
 import type { AgentKind, CreateSessionRequest, LayoutState, PaneKind, RemoveRequest, Repo, Result, Session, TerminalOpenRequest } from "@shared/types";
 
 const AGENTS: readonly AgentKind[] = ["claude", "copilot", "codex", "shell"];
@@ -32,7 +33,7 @@ export function parseCreateSession(x: unknown): Result<CreateSessionRequest> {
   const { kind, repoPath, agent } = x;
   if (!isAbsolutePath(repoPath)) return err("repoPath must be an absolute path");
   if (typeof agent !== "string" || !AGENTS.includes(agent as AgentKind)) return err("unknown agent");
-  if (kind === "new-branch") {
+  if (kind === "new-branch" || kind === "existing-branch") {
     if (typeof x.branch !== "string" || x.branch.length > 200) return err("branch must be a string");
     return ok({ kind, repoPath, branch: x.branch, agent: agent as AgentKind });
   }
@@ -61,8 +62,9 @@ export function sanitizeStoredState(raw: unknown): { repos: Repo[]; sessions: Se
   const known = new Set(repos.map((x) => x.path));
   const seen = new Set<string>();
   const sessions = (Array.isArray(r.sessions) ? r.sessions : [])
-    // Sessions stored before iteration 2 have no shownAt.
+    // Sessions stored before iteration 2 have no shownAt, before iteration 9 no name.
     .map((x) => (isRecord(x) && x.shownAt === undefined ? { ...x, shownAt: 0 } : x))
+    .map((x) => (isRecord(x) ? { ...x, name: normalizeName(x.name) ?? null } : x))
     .filter((x): x is Session => {
     if (!isRecord(x)) return false;
     const valid =

@@ -3,7 +3,7 @@ import type { Session } from "@shared/types";
 import { capOpenSessions, normalizeLayout } from "./layoutState";
 
 const s = (id: string, visible: boolean, shownAt = 0, slot = 0): Session => ({
-  id, repoPath: "/r", worktreePath: `/w/${id}`, branch: id, slot, port: 3100, agent: "shell", visible, shownAt,
+  id, name: null, repoPath: "/r", worktreePath: `/w/${id}`, branch: id, slot, port: 3100, agent: "shell", visible, shownAt,
 });
 
 describe("normalizeLayout", () => {

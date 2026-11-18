@@ -46,7 +46,7 @@ test.afterAll(async () => {
 
 const row = (page: Page, branch: string): Locator => page.locator(`[data-testid=session-row][data-branch="${branch}"]`);
 const tileFor = (page: Page, branch: string): Locator =>
-  page.getByTestId("tile").filter({ has: page.getByTestId("tile-header").filter({ hasText: `– ${branch}` }) });
+  page.locator(`[data-testid=tile][data-branch="${branch}"]`);
 const dialog = (page: Page) => page.getByTestId("remove-dialog");
 
 async function newSession(page: Page, branch: string): Promise<string> {
@@ -93,14 +93,16 @@ test("End stops exactly that session's agent and shell, and keeps its files", as
   await runInPane(page, tileFor(page, "feat/end").getByTestId("pane-shell"), "cat work.txt", "unsaved work");
 });
 
-test("the repository's own folder can be ended, never removed", async () => {
+test("the repository's own folder can be stopped, never deleted", async () => {
   const { page } = ctx;
   await openMenu(page, "main", "menu-remove");
-  await expect(page.getByTestId("not-removable")).toContainText("can be ended, not removed");
+  await expect(page.getByTestId("not-removable")).toContainText("can be stopped, never deleted");
   await expect(page.getByTestId("opt-worktree")).toBeDisabled();
   await expect(page.getByTestId("opt-worktree")).not.toBeChecked();
   await expect(page.getByTestId("opt-branch")).toBeDisabled();
-  await expect(page.getByTestId("removal-confirm")).toHaveText("End session");
+  await expect(page.getByTestId("removal-confirm")).toHaveText("Stop agent & shell");
+  await expect(page.getByTestId("summary-happens")).not.toContainText("Deletes");
+  await expect(page.getByTestId("summary-kept")).toContainText("The folder demo");
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toBeHidden();
   expect(existsSync(repo)).toBe(true);

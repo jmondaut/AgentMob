@@ -49,7 +49,7 @@ describe("small guards", () => {
 
 describe("sanitizeStoredState", () => {
   const repo = { path: "/r", name: "r" };
-  const good = { id: "0123456789", repoPath: "/r", worktreePath: "/w", branch: "main", slot: 0, port: 3100, agent: "claude", visible: true, shownAt: 5 };
+  const good = { id: "0123456789", repoPath: "/r", worktreePath: "/w", branch: "main", slot: 0, port: 3100, agent: "claude", visible: true, shownAt: 5, name: null };
   it("keeps valid entries", () => {
     const layout = { order: ["0123456789"], perPage: 6 };
     expect(sanitizeStoredState({ repos: [repo], sessions: [good], layout })).toEqual({ repos: [repo], sessions: [good], layout });

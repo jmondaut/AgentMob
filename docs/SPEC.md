@@ -28,7 +28,8 @@ track of which one needs attention.
 │                     │ ┌ Session 3 … ┐ ┌ Session 4 … ┐                         │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
-- **Sidebar**: one row per session — status dot, name, agent, eye toggle.
+- **Sidebar**: one row per session — status dot, name, agent, eye toggle, and where
+  its files live (the repo folder or its worktree folder).
   Eye on = tile shown in the grid. Eye off = hidden, keeps running.
   Sessions waiting for input float to the top / flash, especially when hidden.
 - **Grid**: open sessions as tiles, in **pages**. "Tiles per page" is a setting
@@ -38,7 +39,8 @@ track of which one needs attention.
   pages keep running (terminals attached, previews loaded); page tabs show which
   page has a session waiting. Tiles are reordered by dragging a tile's header onto
   another tile or onto a page tab. Each tile:
-  - header: `Session N – <agent> – <branch>` (branch name, not worktree hash)
+  - header: `<name> · <agent>` + the branch when the name differs + `:<PORT>`. The
+    name defaults to the branch (folder name when detached) and can be renamed.
   - **agent pane** (large) and **shell pane** (small) stacked on the left,
     both opened in the session's worktree
   - **preview pane** on the right
@@ -61,14 +63,17 @@ States: `busy`, `waiting` (needs input), `idle`, `unknown`.
 ## 5. Sessions & worktrees
 - Sidebar is built from `git worktree list --porcelain` of each added repo, refreshed
   periodically and on focus. Worktrees created outside AgentMob appear automatically.
-- Creating a session can create a worktree + branch, or adopt an existing worktree.
+- Creating a session makes a new worktree folder for a new branch or for an existing
+  branch not checked out anywhere; existing worktrees are already in the sidebar
+  and are opened from there (or from the dialog's "Already have a folder?" list).
 - Every pane is a tmux session on the `agentmob` socket:
   `tmux -L agentmob new-session -A -s agentmob-<sessionId>-<agent|shell> -c <worktree>`
   with an AgentMob tmux config (status bar off, prefix that doesn't clash with the
   user's own tmux).
 - Each session gets a dev-server port: `PORT = 3100 + 100 × slot`, exported in both panes.
-- Removing a session: optionally remove the worktree and branch, and clear the
-  session's browser storage.
+- Stopping a session ("Stop agent & shell") ends its tmux panes, nothing else.
+  Deleting a session ("Delete session…") removes its worktree folder after showing
+  what would be lost; optionally the branch (if merged) and the browser storage.
 
 ## 6. Preview pane
 - Tabs at the top: **Diff | Preview**. Switching hides, never destroys.
@@ -109,3 +114,5 @@ macOS on Apple Silicon. Node via nvm. tmux available.
   hiding past 4, drag to reorder; focus mode keeps every other tile alive (iter 7).
 - 2026-11-18 — user: End / Remove session from the UI, losing nothing by default
   (iter 8).
+- 2026-11-18 — user feedback (iter 9): sessions named after their branch and
+  renamable; New branch / Existing branch; Stop vs Delete wording; worktree help.

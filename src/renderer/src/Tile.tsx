@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { AGENT_LABELS, LAUNCHABLE_AGENTS, type AgentStatus, type Session } from "@shared/types";
+import { displayName, whereLabel } from "@shared/names";
 import { DRAG_MIME } from "./drag";
 import { PreviewPane, type LinkRequest } from "./PreviewPane";
 import { Split } from "./Split";
@@ -24,7 +25,7 @@ export function Tile({ session, status, maximized, onFocus, onToggleMaximize, on
   const [previewCollapsed, setPreviewCollapsed] = useState(false);
   const [error, setError] = useState("");
   const [link, setLink] = useState<LinkRequest | null>(null);
-  const title = `Session ${session.slot + 1} – ${AGENT_LABELS[session.agent]} – ${session.branch}`;
+  const name = displayName(session);
 
   const launch = async (agent: (typeof LAUNCHABLE_AGENTS)[number]) => {
     setError("");
@@ -63,13 +64,14 @@ export function Tile({ session, status, maximized, onFocus, onToggleMaximize, on
       className={`tile${maximized ? " tile-maximized" : ""}`}
       data-testid="tile"
       data-session-id={session.id}
+      data-branch={session.branch}
       onFocusCapture={onFocus}
       onMouseDownCapture={onFocus}
     >
       <header
         className="tile-header"
         data-testid="tile-header"
-        title={`${session.worktreePath} — drag to move`}
+        title={`${name} — ${whereLabel(session)}: ${session.worktreePath}\nDrag the header to move the tile.`}
         draggable
         onDragStart={(e) => {
           e.dataTransfer.setData(DRAG_MIME, session.id);
@@ -81,7 +83,11 @@ export function Tile({ session, status, maximized, onFocus, onToggleMaximize, on
         onDragEnd={onDragEnd}
       >
         <span className={`status-dot status-${status}`} data-testid="tile-status" data-status={status} />
-        <span className="tile-title">{title}</span>
+        <span className="tile-title" data-testid="tile-title">
+          <span className="tile-name">{name}</span>
+          <span className="tile-agent"> · {AGENT_LABELS[session.agent]}</span>
+          {name !== session.branch && <span className="tile-branch"> · ⎇ {session.branch}</span>}
+        </span>
         <span className="tile-actions">
           {LAUNCHABLE_AGENTS.map((a) => (
             <button

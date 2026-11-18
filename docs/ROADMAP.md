@@ -99,6 +99,12 @@ preview page; dragging a tile to page 2 moves it; ⌘↵ and back restores the p
 worktree deletes it and its sidebar row; a dirty or unmerged one is refused with the
 reason shown; nothing is removed that the dialog didn't list.
 
+## Iteration 9 — Feedback round 1  · status: done
+Logo; focus follows the clicked session; clearer diff base; Stop / Delete wording
+with a what-happens summary; branch-named, renamable sessions; worktree help;
+New branch / Existing branch dialog. Details: docs/iterations/09-feedback-1.md.
+**Done when:** each of the seven points has an e2e check or a screenshot that shows it.
+
 ## Later (not scheduled)
 Packaging a signed `.app` (electron-builder) · `npm audit` picomatch ReDoS in dev
 tooling (re-check when a fixed version ships) · pty output flow control

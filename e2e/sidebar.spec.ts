@@ -47,7 +47,7 @@ test.afterAll(async () => {
 
 const row = (page: Page, branch: string): Locator => page.locator(`[data-testid=session-row][data-branch="${branch}"]`);
 const tileFor = (page: Page, branch: string): Locator =>
-  page.getByTestId("tile").filter({ has: page.getByTestId("tile-header").filter({ hasText: `– ${branch}` }) });
+  page.locator(`[data-testid=tile][data-branch="${branch}"]`);
 const visibleTiles = (page: Page) => page.locator(".tile-slot:not([hidden]) [data-testid=tile]");
 
 test("adding a repo lists its main worktree, hidden", async () => {
@@ -139,7 +139,7 @@ test("presets type the agent command into the agent pane and relabel the tile", 
   const tile = tileFor(page, "w4");
   await tile.getByTestId("preset-claude").click();
   await expect.poll(() => paneFlatText(tile.getByTestId("pane-agent")), { timeout: 10_000 }).toMatch(/fake-claude-on-3\d00/);
-  await expect(tile.getByTestId("tile-header")).toContainText("Claude Code – w4");
+  await expect(tile.getByTestId("tile-title")).toHaveText("w4 · Claude Code");
   await expect(row(page, "w4")).toContainText("Claude Code");
 
   // With something running in the agent pane, a preset refuses to type into it.

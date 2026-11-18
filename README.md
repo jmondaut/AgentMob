@@ -13,8 +13,8 @@ macOS (Apple Silicon), Node ≥ 24, `tmux` and `git` on the machine.
 ## Use it
 - **+ Add repo** → pick a git repository. Its worktrees (including ones made with
   `git worktree add` or `claude --worktree`) appear in the sidebar, hidden.
-- **+ Session** → new branch (worktree next to the repo in `<repo>-worktrees/`) or an
-  existing worktree; pick the agent. The eye opens or hides a tile (hidden keeps running).
+- **+ Session** → a new folder (worktree) next to the repo in `<repo>-worktrees/`, for a
+  new branch or an existing one; pick the agent. Existing folders are listed to open. The eye opens or hides a tile (hidden keeps running).
 - Each tile: agent pane (top) + shell pane, both real shells in the worktree with
   `PORT` (3100 + 100 × slot) and `AGENTMOB_SESSION_ID` set. Panes live in tmux
   (`tmux -L agentmob`), so quitting AgentMob never stops an agent.
@@ -25,8 +25,10 @@ macOS (Apple Silicon), Node ≥ 24, `tmux` and `git` on the machine.
   included. Drag a tile by its header onto another tile or a page tab to reorder.
 - **⌘↵** maximises the focused tile (the others keep running); same key restores.
   Dividers are draggable.
-- **⋯ on a sidebar row → End session…** stops its agent and shell (files kept), or
-  **Remove session…** shows what's at stake (uncommitted, untracked and ignored
+- Sessions are named after their branch; double-click a name (or ⋯ → Rename) to
+  rename it. The line under it says where its files live. **?** explains worktrees.
+- **⋯ on a sidebar row → Stop agent & shell…** ends its programs (folder kept), or
+  **Delete session…** shows what's at stake (uncommitted, untracked and ignored
   files, unmerged / unpushed commits) and removes the worktree without losing
   anything you didn't tick: changes are stashed, the branch is kept unless merged and
   asked for, terminal history can be saved to a file.

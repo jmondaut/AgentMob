@@ -72,3 +72,5 @@ wrong (logged in `.artifacts/harness-log.jsonl`).
   screenshots ("echo m$ echo marker…") and nearly passed for a layout bug.
 - v7 — iter-07 — CLAUDE.md line on HTML5 drag-and-drop in e2e — because the first
   drag implementation needed the defer-in-dragstart trick to be reliable.
+- v8 — iter-09 — CLAUDE.md line on Electron scripts (no top-level await before
+  "ready") — because `scripts/make-icon.mjs` hung until it was restructured.

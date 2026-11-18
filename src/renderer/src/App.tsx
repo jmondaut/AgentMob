@@ -3,6 +3,7 @@ import type { Repo, Session } from "@shared/types";
 import { gridPlacement, indexForPage, openSessions, pageCount, pageOfIndex } from "@shared/layout";
 import { DRAG_MIME } from "./drag";
 import { NewSessionDialog } from "./NewSessionDialog";
+import { HelpDialog } from "./HelpDialog";
 import { PageBar } from "./PageBar";
 import { RemoveSessionDialog, type RemoveMode } from "./RemoveSessionDialog";
 import { Sidebar } from "./Sidebar";
@@ -30,6 +31,9 @@ export function App() {
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropOver, setDropOver] = useState<string | null>(null);
   const [removing, setRemoving] = useState<{ session: Session; mode: RemoveMode } | null>(null);
+  const [help, setHelp] = useState(false);
+  /** Focus mode follows a session clicked in the sidebar once it's on screen. */
+  const maximizeNext = useRef<string | null>(null);
 
   const perPage = state.layout.perPage;
   const open = openSessions(state.sessions, state.layout);
@@ -62,7 +66,13 @@ export function App() {
     if (!before) return; // first load: stay on page 1
     const added = ids.filter((id) => !before.has(id));
     const last = added[added.length - 1];
-    if (last) goToPage(pageOfIndex(ids.indexOf(last), perPage));
+    if (last) {
+      goToPage(pageOfIndex(ids.indexOf(last), perPage));
+      if (maximizeNext.current === last) {
+        maximizeNext.current = null;
+        setMaximizedId(last);
+      }
+    }
   }, [loaded, openKey, perPage, goToPage]);
 
   const toggleMaximize = useCallback(
@@ -106,9 +116,21 @@ export function App() {
 
   const select = (s: Session) => {
     setFocusedId(s.id);
+    // In focus mode, clicking another session puts *that* session in focus.
+    const follow = maximized !== null && maximized.id !== s.id;
     const p = pageOf(s.id);
-    if (p === null) void setVisible(s, true);
-    else if (p !== current) goToPage(p);
+    if (p === null) {
+      if (follow) maximizeNext.current = s.id;
+      void setVisible(s, true);
+      return;
+    }
+    if (p !== current) goToPage(p);
+    if (follow) setMaximizedId(s.id);
+  };
+
+  const rename = async (s: Session, name: string) => {
+    if (name.trim() === (s.name ?? "")) return;
+    report(await window.agentmob.sessions.rename(s.id, name));
   };
 
   const move = async (id: string, toIndex: number) => report(await window.agentmob.sessions.move(id, toIndex));
@@ -148,7 +170,7 @@ export function App() {
   return (
     // Previews are native layers above the DOM: hide them under dialogs and while
     // dragging, so drop targets get the mouse.
-    <OverlayContext.Provider value={dialogRepo !== null || removing !== null || dragId !== null}>
+    <OverlayContext.Provider value={dialogRepo !== null || removing !== null || help || dragId !== null}>
     <div className="app" data-testid="app-root">
       <Sidebar
         state={state}
@@ -160,6 +182,8 @@ export function App() {
         onNewSession={setDialogRepo}
         onSelect={select}
         onToggleVisible={(s) => void setVisible(s, !s.visible)}
+        onHelp={() => setHelp(true)}
+        onRename={(s, name) => void rename(s, name)}
         onEnd={(s) => setRemoving({ session: s, mode: "end" })}
         onRemove={(s) => setRemoving({ session: s, mode: "remove" })}
       />
@@ -230,8 +254,9 @@ export function App() {
         </span>
       </footer>
 
+      {help && <HelpDialog onClose={() => setHelp(false)} />}
       {removing && <RemoveSessionDialog session={removing.session} mode={removing.mode} onClose={() => setRemoving(null)} />}
-      {dialogRepo && <NewSessionDialog repo={dialogRepo} sessions={state.sessions} onClose={() => setDialogRepo(null)} />}
+      {dialogRepo && <NewSessionDialog repo={dialogRepo} sessions={state.sessions} onClose={() => setDialogRepo(null)} onOpen={select} />}
     </div>
     </OverlayContext.Provider>
   );

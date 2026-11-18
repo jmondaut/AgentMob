@@ -3,6 +3,7 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import type { Worktree } from "@shared/types";
 import { chooseBase } from "./core/diff";
+import { branchNameError } from "./core/sessions";
 import { parseWorktreePorcelain } from "./core/worktrees";
 import { gitEnv } from "./core/tmux";
 import { findExecutable, searchDirs } from "./which";
@@ -60,6 +61,8 @@ export async function branchExists(repoPath: string, branch: string): Promise<bo
 
 /** `git worktree add` for `branch` at `path`: checks it out if it exists, else creates it from HEAD. */
 export async function addWorktree(repoPath: string, path: string, branch: string): Promise<void> {
+  const bad = branchNameError(branch); // also checked by callers; never reach git without it
+  if (bad) throw new GitError(bad);
   const args = (await branchExists(repoPath, branch))
     ? ["worktree", "add", "--", path, branch]
     : ["worktree", "add", "-b", branch, "--", path];

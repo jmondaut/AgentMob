@@ -68,6 +68,16 @@ export function registerIpc(deps: Deps): void {
     isAbsolutePath(repoPath) ? sessions.worktrees(repoPath) : fail("bad repo path"),
   );
 
+  handle(IPC.reposBranches, (_e, repoPath) => (isAbsolutePath(repoPath) ? sessions.branches(repoPath) : fail("bad repo path")));
+
+  handle(IPC.reposWorktreePathFor, (_e, repoPath, branch) =>
+    isAbsolutePath(repoPath) && typeof branch === "string" && branch.length <= 200 ? sessions.worktreePathFor(repoPath, branch) : "",
+  );
+
+  handle(IPC.sessionsRename, (_e, id, name) =>
+    isSessionId(id) && typeof name === "string" && name.length <= 200 ? sessions.rename(id, name) : fail("bad request"),
+  );
+
   handle(IPC.sessionsCreate, (_e, raw) => {
     const req = parseCreateSession(raw);
     return req.ok ? sessions.create(req.value) : req;

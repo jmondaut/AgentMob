@@ -46,7 +46,7 @@ test.afterAll(async () => {
 
 const row = (page: Page, branch: string): Locator => page.locator(`[data-testid=session-row][data-branch="${branch}"]`);
 const tileFor = (page: Page, branch: string): Locator =>
-  page.getByTestId("tile").filter({ has: page.getByTestId("tile-header").filter({ hasText: `– ${branch}` }) });
+  page.locator(`[data-testid=tile][data-branch="${branch}"]`);
 const shownSlots = (page: Page) => page.locator("[data-testid=tile-slot]:not([hidden])");
 const tab = (page: Page, p: number) => page.locator(`[data-testid=page-tab][data-page="${p}"]`);
 
@@ -55,8 +55,8 @@ async function shownBranches(page: Page): Promise<string[]> {
   const boxes = await shownSlots(page).evaluateAll((els) =>
     els.map((el) => {
       const r = el.getBoundingClientRect();
-      const title = el.querySelector(".tile-title")?.textContent ?? "";
-      return { y: Math.round(r.top), x: Math.round(r.left), branch: title.split(" – ").pop() ?? "" };
+      const branch = el.querySelector("[data-testid=tile]")?.getAttribute("data-branch") ?? "";
+      return { y: Math.round(r.top), x: Math.round(r.left), branch };
     }),
   );
   return boxes.sort((a, b) => a.y - b.y || a.x - b.x).map((b) => b.branch);

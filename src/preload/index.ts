@@ -30,11 +30,14 @@ const api: AgentmobApi = {
   repos: Object.freeze({
     add: () => ipcRenderer.invoke(IPC.reposAdd),
     worktrees: (repoPath: string) => ipcRenderer.invoke(IPC.reposWorktrees, repoPath),
+    branches: (repoPath: string) => ipcRenderer.invoke(IPC.reposBranches, repoPath),
+    worktreePathFor: (repoPath: string, branch: string) => ipcRenderer.invoke(IPC.reposWorktreePathFor, repoPath, branch),
   }),
   sessions: Object.freeze({
     create: (req) => ipcRenderer.invoke(IPC.sessionsCreate, req),
     setVisible: (sessionId, visible) => ipcRenderer.invoke(IPC.sessionsSetVisible, sessionId, visible),
     launch: (sessionId, agent) => ipcRenderer.invoke(IPC.sessionsLaunch, sessionId, agent),
+    rename: (sessionId, name) => ipcRenderer.invoke(IPC.sessionsRename, sessionId, name),
     move: (sessionId, toIndex) => ipcRenderer.invoke(IPC.sessionsMove, sessionId, toIndex),
     end: (sessionId, saveHistory) => ipcRenderer.invoke(IPC.sessionsEnd, sessionId, saveHistory),
     removalCheck: (sessionId) => ipcRenderer.invoke(IPC.sessionsRemovalCheck, sessionId),

@@ -1,4 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { displayName } from "@shared/names";
+import { removalSummary } from "@shared/removalSummary";
 import type { RemovalCheck, RemoveOutcome, Session } from "@shared/types";
 
 export type RemoveMode = "end" | "remove";
@@ -82,7 +84,13 @@ export function RemoveSessionDialog({ session, mode, onClose }: Props) {
     else setError(res.error);
   };
 
-  const title = mode === "end" ? `End ${session.branch}?` : `Remove ${session.branch}?`;
+  const name = displayName(session);
+  const title = mode === "end" ? `Stop the agent & shell of ${name}?` : `Delete the session ${name}?`;
+  const summary = removalSummary(mode, check, { ...opts, deleteBranch: opts.removeWorktree && opts.deleteBranch }, {
+    folder: session.worktreePath,
+    branch: session.branch,
+  });
+  const deleting = mode === "remove" && removable && opts.removeWorktree;
   return (
     <div className="dialog-backdrop" onMouseDown={() => !busy && onClose()}>
       <div
@@ -115,10 +123,7 @@ export function RemoveSessionDialog({ session, mode, onClose }: Props) {
         ) : (
           <>
             {mode === "end" ? (
-              <p className="dialog-text">
-                Stops the agent and the shell running in this session. The worktree, its files, the branch and the preview
-                are kept; showing the session again starts fresh shells.
-              </p>
+              <p className="dialog-text mono">{session.worktreePath}</p>
             ) : !check ? (
               !error && <p className="dialog-text">Checking the worktree…</p>
             ) : (
@@ -127,10 +132,10 @@ export function RemoveSessionDialog({ session, mode, onClose }: Props) {
                 {!removable && (
                   <p className="dialog-text" data-testid="not-removable">
                     {check.isMain
-                      ? "This is the repository's own folder: it can be ended, not removed."
+                      ? "This is the repository's own folder: it can be stopped, never deleted from here."
                       : check.locked
-                        ? "This worktree is locked (git worktree lock): unlock it to remove it."
-                        : "git doesn't list this folder as a worktree any more: it can only be ended."}
+                        ? "This worktree is locked (git worktree lock): unlock it to delete it."
+                        : "git doesn't list this folder as a worktree any more: it can only be stopped."}
                   </p>
                 )}
                 <Facts check={check} />
@@ -151,7 +156,7 @@ export function RemoveSessionDialog({ session, mode, onClose }: Props) {
               {mode === "remove" && check && (
                 <>
                   <Check
-                    label="Remove the worktree folder"
+                    label="Delete the folder (the worktree)"
                     value={opts.removeWorktree}
                     onChange={set("removeWorktree")}
                     disabled={!removable}
@@ -181,6 +186,29 @@ export function RemoveSessionDialog({ session, mode, onClose }: Props) {
               )}
             </div>
 
+            {(mode === "end" || check) && (
+              <div className="removal-summary" data-testid="removal-summary">
+                <div>
+                  <div className="removal-summary-title">What happens</div>
+                  <ul data-testid="summary-happens">
+                    {summary.happens.map((h) => (
+                      <li key={h} className={h.startsWith("Deletes") || h.startsWith("Clears") ? "gone" : ""}>
+                        {h}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div>
+                  <div className="removal-summary-title">What's kept</div>
+                  <ul data-testid="summary-kept">
+                    {summary.kept.map((k) => (
+                      <li key={k}>{k}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            )}
+
             {(error || blocker) && (
               <p className="dialog-error" data-testid="removal-blocker">
                 {error || blocker}
@@ -193,12 +221,12 @@ export function RemoveSessionDialog({ session, mode, onClose }: Props) {
               </button>
               <button
                 type="button"
-                className={mode === "remove" ? "danger" : "primary"}
+                className={deleting ? "danger" : "primary"}
                 disabled={busy || !!blocker || (mode === "remove" && !check)}
                 onClick={() => void submit()}
                 data-testid="removal-confirm"
               >
-                {busy ? "Working…" : mode === "end" ? "End session" : opts.removeWorktree ? "Remove" : "End session"}
+                {busy ? "Working…" : deleting ? "Delete session" : "Stop agent & shell"}
               </button>
             </div>
           </>

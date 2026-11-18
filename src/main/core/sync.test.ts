@@ -16,6 +16,7 @@ const wt = (path: string, branch: string | null, extra: Partial<Worktree> = {}):
 
 const session = (path: string, slot: number, extra: Partial<Session> = {}): Session => ({
   id: sessionIdFor(path),
+  name: null,
   repoPath: "/r",
   worktreePath: path,
   branch: "b",
@@ -46,6 +47,7 @@ describe("syncSessions", () => {
       agent: "shell",
       visible: false,
       shownAt: 0,
+      name: null,
     });
   });
 

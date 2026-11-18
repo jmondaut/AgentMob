@@ -6,7 +6,7 @@ import { lstat, open, readlink, realpath } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import type { DiffSummary, FileDiff, Result, Session } from "@shared/types";
-import { isRelevantChange, looksBinary, mergeFileLists, parseNameStatusZ, parseUntrackedZ } from "./core/diff";
+import { diffTarget, isRelevantChange, looksBinary, mergeFileLists, parseNameStatusZ, parseUntrackedZ } from "./core/diff";
 import { baseBranchFor, git, GIT_BIN } from "./git";
 import { gitEnv } from "./core/tmux";
 
@@ -193,9 +193,12 @@ export class DiffService {
   private async compute(session: Session, w: Watch): Promise<DiffSummary> {
     const root = session.worktreePath;
     const base = await this.baseFor(session);
+    const branch = (await git(root, ["symbolic-ref", "--quiet", "--short", "HEAD"]).catch(() => "")).trim() || null;
+    const upstream = branch ? (await git(root, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]).catch(() => "")).trim() || null : null;
+    const target = diffTarget(branch, base, upstream);
     let mergeBase = "HEAD";
-    if (base) {
-      mergeBase = (await git(root, ["merge-base", base, "HEAD"]).catch(() => "HEAD")).trim() || "HEAD";
+    if (target.from !== "HEAD") {
+      mergeBase = (await git(root, ["merge-base", "--end-of-options", target.from.mergeBaseWith, "HEAD"]).catch(() => "HEAD")).trim() || "HEAD";
     }
     const [tracked, untracked] = await Promise.all([
       git(root, ["diff", "--name-status", "-z", "--no-renames", "--no-ext-diff", mergeBase, "--"]),
@@ -203,7 +206,9 @@ export class DiffService {
     ]);
     const all = mergeFileLists(parseNameStatusZ(tracked), parseUntrackedZ(untracked));
     const summary: DiffSummary = {
-      base: base ?? "HEAD",
+      base: target.label,
+      scope: target.scope,
+      branch,
       files: all.slice(0, MAX_DIFF_FILES),
       truncated: all.length > MAX_DIFF_FILES,
     };

@@ -37,38 +37,38 @@ test.afterAll(async () => {
 });
 
 const tiles = (page: Page) => page.getByTestId("tile");
-const tileFor = (page: Page, branch: string): Locator =>
-  tiles(page).filter({ has: page.getByTestId("tile-header").filter({ hasText: branch }) });
+const tileFor = (page: Page, branch: string): Locator => page.locator(`[data-testid=tile][data-branch="${branch}"]`);
 
-async function createSession(page: Page, opts: { branch?: string; existing?: string; agent: string }) {
+async function createSession(page: Page, opts: { branch: string; agent: string }) {
   await page.getByTestId("new-session").click();
   const dialog = page.getByTestId("new-session-dialog");
   await expect(dialog).toBeVisible();
-  if (opts.branch) {
-    await page.getByTestId("branch-input").fill(opts.branch);
-  } else if (opts.existing) {
-    await page.getByTestId("mode-existing").check();
-    await page.getByTestId("worktree-select").selectOption(opts.existing);
-  }
+  await page.getByTestId("branch-input").fill(opts.branch);
   await page.getByTestId("agent-select").selectOption(opts.agent);
   await page.getByTestId("create-session").click();
   await expect(dialog).toBeHidden();
 }
 
-test("add a repo and create two sessions (new branch + existing worktree)", async () => {
+test("add a repo, create a session on a new branch, open the repo folder from the dialog", async () => {
   const { app, page } = ctx;
   await stubFolderPicker(app, repo);
   await page.getByTestId("add-repo").click();
   await expect(page.getByTestId("repo")).toHaveAttribute("data-repo", "demo");
 
   await createSession(page, { branch: "feat/one", agent: "claude" });
-  await createSession(page, { existing: repo, agent: "copilot" });
+
+  // The repo folder is already a (hidden) session: the dialog offers to open it.
+  await page.getByTestId("new-session").click();
+  const existing = page.locator('[data-testid=existing-folder][data-branch="main"]');
+  await expect(existing).toContainText("repo folder");
+  await existing.getByTestId("open-existing").click();
+  await expect(page.getByTestId("new-session-dialog")).toBeHidden();
 
   // Adding the repo discovered its main worktree first (slot 0), so the new branch
-  // took slot 1. Tiles are in the order they were opened (SPEC §3 pages).
+  // took slot 1. Tiles are in the order they were opened, named after their branch.
   await expect(tiles(page)).toHaveCount(2);
-  await expect(page.getByTestId("tile-header").nth(0)).toHaveText(/Session 2 – Claude Code – feat\/one/);
-  await expect(page.getByTestId("tile-header").nth(1)).toHaveText(/Session 1 – Copilot – main/);
+  await expect(page.getByTestId("tile-title").nth(0)).toHaveText("feat/one · Claude Code");
+  await expect(page.getByTestId("tile-title").nth(1)).toHaveText("main · Shell");
   await expect(page.getByTestId("session-row")).toHaveCount(2);
 });
 

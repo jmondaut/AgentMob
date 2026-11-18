@@ -56,6 +56,7 @@ export function syncSessions(
         agent: "shell",
         visible: false,
         shownAt: 0,
+        name: null,
       });
     }
   }

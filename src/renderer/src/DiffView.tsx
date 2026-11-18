@@ -102,8 +102,16 @@ export function DiffView({ sessionId, active }: { readonly sessionId: string; re
   return (
     <div className="diff-view" data-testid="diff-view" hidden={!active}>
       <div className="diff-files" data-testid="diff-files">
-        <div className="diff-base">
-          vs <strong>{summary?.base ?? "…"}</strong> · {files.length} file{files.length === 1 ? "" : "s"}
+        <div className="diff-base" title={summary ? scopeHint(summary) : "Loading…"} data-testid="diff-base" data-scope={summary?.scope ?? ""}>
+          {summary?.scope === "uncommitted" ? (
+            <>uncommitted only</>
+          ) : (
+            <>
+              vs <strong>{summary?.base ?? "…"}</strong>
+              {summary?.scope === "unpushed" && " (not pushed)"}
+            </>
+          )}{" "}
+          · {files.length} file{files.length === 1 ? "" : "s"}
         </div>
         {files.map((f) => (
           <button
@@ -125,6 +133,11 @@ export function DiffView({ sessionId, active }: { readonly sessionId: string; re
         {error && <div className="diff-error">{error}</div>}
       </div>
       <div className="diff-editor-wrap">
+        {summary && files.length === 0 && (
+          <div className="diff-skipped diff-empty-explained" data-testid="diff-empty">
+            {emptyText(summary)}
+          </div>
+        )}
         {shown?.skipped && (
           <div className="diff-skipped" data-testid="diff-skipped">
             {shown.skipped === "binary" ? "Binary file — not shown." : "File too large to show."}
@@ -134,4 +147,19 @@ export function DiffView({ sessionId, active }: { readonly sessionId: string; re
       </div>
     </div>
   );
+}
+
+/** What the list is compared with, in words (SPEC §6). */
+function scopeHint(s: DiffSummary): string {
+  const branch = s.branch ?? "this folder";
+  if (s.scope === "branch") return `Everything on ${branch} since it left ${s.base} — commits and uncommitted edits.`;
+  if (s.scope === "unpushed") return `You're on ${branch} itself: commits not pushed to ${s.base}, plus uncommitted edits.`;
+  return `You're on ${branch} itself with no upstream: only edits not committed yet are shown.`;
+}
+
+function emptyText(s: DiffSummary): string {
+  const branch = s.branch ?? "this folder";
+  if (s.scope === "branch") return `No changes: nothing committed on ${branch} since it left ${s.base}, and no uncommitted edits.`;
+  if (s.scope === "unpushed") return `No changes: everything on ${branch} is pushed to ${s.base}, and nothing is uncommitted.`;
+  return `No uncommitted edits. You're on ${branch} itself, so commits made here aren't listed — work on a branch of its own to see them.`;
 }

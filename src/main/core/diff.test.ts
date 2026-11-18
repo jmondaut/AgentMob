@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chooseBase, isRelevantChange, isSafeRelativePath, looksBinary, mergeFileLists, parseNameStatusZ, parseUntrackedZ } from "./diff";
+import { chooseBase, diffTarget, isRelevantChange, isSafeRelativePath, looksBinary, mergeFileLists, parseNameStatusZ, parseUntrackedZ } from "./diff";
 
 describe("chooseBase", () => {
   it("prefers origin/HEAD, as a local branch when one exists", () => {
@@ -56,5 +56,20 @@ describe("guards", () => {
     expect(isRelevantChange(".github/x.yml")).toBe(true);
     expect(isRelevantChange("src/a.ts")).toBe(true);
     expect(isRelevantChange(null)).toBe(true);
+  });
+});
+
+describe("diffTarget", () => {
+  it("compares a feature branch with where it left the base", () => {
+    expect(diffTarget("feat/x", "main", null)).toEqual({ from: { mergeBaseWith: "main" }, scope: "branch", label: "main" });
+    expect(diffTarget("feat/x", "origin/main", "origin/feat/x").scope).toBe("branch");
+  });
+  it("on the base branch itself: vs its upstream, else uncommitted only", () => {
+    expect(diffTarget("main", "main", "origin/main")).toEqual({ from: { mergeBaseWith: "origin/main" }, scope: "unpushed", label: "origin/main" });
+    expect(diffTarget("main", "origin/main", null)).toEqual({ from: "HEAD", scope: "uncommitted", label: "HEAD" });
+    expect(diffTarget("main", "main", null).scope).toBe("uncommitted");
+  });
+  it("without any base: uncommitted only", () => {
+    expect(diffTarget(null, null, null).scope).toBe("uncommitted");
   });
 });

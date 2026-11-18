@@ -2,13 +2,14 @@
 // already passed core/validate; this layer checks them against the filesystem/git.
 import { existsSync } from "node:fs";
 import { basename, resolve } from "node:path";
-import type { AppState, CreateSessionRequest, LaunchableAgent, Repo, Result, Session } from "@shared/types";
+import type { AppState, BranchInfo, CreateSessionRequest, LaunchableAgent, Repo, Result, Session } from "@shared/types";
 import { presetCommand } from "./core/presets";
 import { isShellCommand } from "./core/tmux";
 import { branchNameError, sessionIdFor, worktreePathFor } from "./core/sessions";
 import { setVisibility, syncSessions, type DiscoveredRepo } from "./core/sync";
 import { MAX_OPEN_SESSIONS, moveInOrder } from "@shared/layout";
-import { addWorktree, listWorktrees, mainWorktreeOf } from "./git";
+import { addWorktree, branchExists, git, listWorktrees, mainWorktreeOf } from "./git";
+import { MAX_NAME_LENGTH, normalizeName } from "@shared/names";
 import { paneSpec, type PaneOptions } from "./panes";
 import type { Store } from "./store";
 import type { TmuxHost } from "./tmuxHost";
@@ -62,6 +63,31 @@ export class Sessions {
     }
   }
 
+  async branches(repoPath: string): Promise<Result<BranchInfo[]>> {
+    if (!this.knownRepo(repoPath)) return fail("unknown repo");
+    try {
+      const out = await git(repoPath, ["for-each-ref", "--format=%(refname:short)", "--sort=-committerdate", "refs/heads"]);
+      const at = new Map((await listWorktrees(repoPath)).filter((w) => w.branch).map((w) => [w.branch as string, w.path]));
+      const names = out.split("\n").map((b) => b.trim()).filter(Boolean).slice(0, 500);
+      return ok(names.map((name) => ({ name, checkedOutAt: at.get(name) ?? null })));
+    } catch (e) {
+      return fail(message(e));
+    }
+  }
+
+  /** Where a new worktree for `branch` would go (shown in the dialog before creating). */
+  worktreePathFor(repoPath: string, branch: string): string {
+    return this.knownRepo(repoPath) && !branchNameError(branch) ? worktreePathFor(repoPath, branch) : "";
+  }
+
+  rename(id: string, raw: string): Result<null> {
+    if (!this.get(id)) return fail("unknown session");
+    const name = normalizeName(raw);
+    if (name === undefined) return fail(`A name is 1–${MAX_NAME_LENGTH} characters, without control characters.`);
+    this.commit((s) => ({ ...s, sessions: s.sessions.map((x) => (x.id === id ? { ...x, name } : x)) }));
+    return ok(null);
+  }
+
   async worktrees(repoPath: string) {
     if (!this.knownRepo(repoPath)) return fail<never>("unknown repo");
     try {
@@ -76,9 +102,16 @@ export class Sessions {
     if (!this.knownRepo(req.repoPath)) return fail("unknown repo — add it first");
     try {
       let worktreePath: string;
-      if (req.kind === "new-branch") {
+      if (req.kind === "new-branch" || req.kind === "existing-branch") {
         const bad = branchNameError(req.branch);
         if (bad) return fail(bad);
+        const exists = await branchExists(req.repoPath, req.branch);
+        if (req.kind === "new-branch" && exists) return fail(`A branch named ${req.branch} already exists: pick it under "Existing branch".`);
+        if (req.kind === "existing-branch") {
+          if (!exists) return fail(`There's no branch named ${req.branch}.`);
+          const at = (await listWorktrees(req.repoPath)).find((w) => w.branch === req.branch);
+          if (at) return fail(`${req.branch} is already checked out in ${at.path} — open that session instead.`);
+        }
         worktreePath = worktreePathFor(req.repoPath, req.branch);
         if (existsSync(worktreePath)) return fail(`${worktreePath} already exists`);
         await addWorktree(req.repoPath, worktreePath, req.branch);

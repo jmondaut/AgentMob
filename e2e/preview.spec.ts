@@ -43,7 +43,7 @@ test.afterAll(async () => {
 });
 
 const tileFor = (page: Page, branch: string): Locator =>
-  page.getByTestId("tile").filter({ has: page.getByTestId("tile-header").filter({ hasText: `– ${branch}` }) });
+  page.locator(`[data-testid=tile][data-branch="${branch}"]`);
 
 async function newSession(page: Page, branch: string) {
   await page.getByTestId("new-session").click();

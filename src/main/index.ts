@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { app, BrowserWindow, type WebContents } from "electron";
@@ -130,6 +131,9 @@ app.on("web-contents-created", (_event, contents) => {
 });
 
 void app.whenReady().then(async () => {
+  // Dock icon while running from source (a packaged .app uses build/icon.icns).
+  const devIcon = join(app.getAppPath(), "build", "icon.png");
+  if (!app.isPackaged && process.platform === "darwin" && existsSync(devIcon)) app.dock?.setIcon(devIcon);
   const userData = app.getPath("userData");
   const tmux = new TmuxHost(userData, devOverrides ? process.env.AGENTMOB_TMUX_SOCKET : undefined);
   await tmux.reloadConfigIfRunning();

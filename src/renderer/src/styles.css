@@ -32,7 +32,7 @@ button { font: inherit; color: inherit; }
   padding: 12px;
   overflow-y: auto;
 }
-.brand { font-weight: 600; letter-spacing: 0.02em; margin-bottom: 12px; }
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 600; letter-spacing: 0.02em; margin-bottom: 12px; }
 .empty { color: var(--muted); margin: 8px 0 0; }
 .sidebar-button {
   width: 100%;
@@ -215,7 +215,7 @@ button { font: inherit; color: inherit; }
   padding: 4px 0;
   font-size: 12px;
 }
-.diff-base { color: var(--muted); padding: 2px 8px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.diff-base { color: var(--muted); padding: 2px 8px 6px; overflow-wrap: anywhere; }
 .diff-file {
   display: flex;
   gap: 6px;
@@ -399,3 +399,42 @@ button { font: inherit; color: inherit; }
 .removal-check.disabled { opacity: 0.5; }
 .removal-done { margin: 0; padding-left: 18px; font-size: 12px; line-height: 1.6; word-break: break-all; }
 .dialog-actions button.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+
+/* Iteration 9: names, help, clearer dialogs */
+.tile-agent, .tile-branch { color: var(--muted); font-weight: 400; }
+.repo-actions { display: inline-flex; align-items: center; gap: 8px; }
+.help-button {
+  width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--border); background: none;
+  color: var(--muted); font-size: 11px; line-height: 16px; padding: 0; cursor: pointer;
+}
+.help-button:hover { color: var(--text); border-color: var(--muted); }
+.session-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rename-input { min-width: 0; font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--accent); border-radius: 4px; padding: 1px 4px; }
+.session-branch-name { color: var(--muted); }
+.row-menu { left: 4px; right: 4px; min-width: 0; } /* fits the sidebar, never clipped */
+.row-menu button { display: flex; flex-direction: column; gap: 1px; }
+.menu-hint { color: var(--muted); font-size: 11px; }
+.muted { color: var(--muted); }
+.removal-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 12px; }
+.removal-summary > div { border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; }
+.removal-summary-title { font-weight: 600; margin-bottom: 4px; }
+.removal-summary ul { margin: 0; padding-left: 16px; line-height: 1.5; }
+.removal-summary li.gone { color: #f08a84; }
+.existing-folders { border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; font-size: 12px; }
+.existing-folders ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.existing-folders li { display: flex; justify-content: space-between; gap: 8px; }
+.empty p { margin: 0 0 4px; }
+.help p { margin: 0; font-size: 13px; line-height: 1.5; }
+.help-diagram { border: 1px solid var(--border); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.help-repo { display: flex; align-items: center; gap: 10px; }
+.help-stack { display: flex; flex-direction: column; gap: 6px; }
+.help-box { display: flex; flex-direction: column; border: 1px solid var(--accent); border-radius: 6px; padding: 5px 8px; font-size: 12px; background: var(--panel); }
+.help-box span { color: var(--muted); font-size: 11px; }
+.help-main { border-color: var(--muted); }
+.help-arrow { color: var(--muted); font-size: 11px; white-space: nowrap; }
+.help-shared { color: var(--muted); font-size: 11px; text-align: center; border-top: 1px dashed var(--border); padding-top: 6px; }
+.help-terms { margin: 0; font-size: 12px; line-height: 1.5; }
+.help-terms dt { font-weight: 600; margin-top: 6px; }
+.help-terms dd { margin: 0; color: var(--muted); }
+.help code { font-family: Menlo, monospace; font-size: 11px; color: var(--text); }
+.diff-empty-explained { padding: 16px; max-width: 46ch; line-height: 1.5; text-align: center; }

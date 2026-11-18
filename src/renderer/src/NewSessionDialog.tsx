@@ -1,33 +1,40 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { AGENT_LABELS, type AgentKind, type Repo, type Session, type Worktree } from "@shared/types";
+import { AGENT_LABELS, type AgentKind, type BranchInfo, type Repo, type Session } from "@shared/types";
+import { displayName, whereLabel } from "@shared/names";
 
 interface Props {
   readonly repo: Repo;
   readonly sessions: readonly Session[];
   readonly onClose: () => void;
+  /** Opens a session that already exists (its folder is there already). */
+  readonly onOpen: (session: Session) => void;
 }
 
-type Mode = "new-branch" | "existing";
+type Mode = "new-branch" | "existing-branch";
 
-/** Create a session on a new branch (new worktree) or on an existing worktree. */
-export function NewSessionDialog({ repo, sessions, onClose }: Props) {
+/**
+ * A new session = a new folder (git worktree) for a new or an existing branch.
+ * Folders that already exist are already sessions: they're listed to open instead.
+ */
+export function NewSessionDialog({ repo, sessions, onClose, onOpen }: Props) {
   const [mode, setMode] = useState<Mode>("new-branch");
   const [branch, setBranch] = useState("");
+  const [existing, setExisting] = useState("");
   const [agent, setAgent] = useState<AgentKind>("claude");
-  const [worktrees, setWorktrees] = useState<Worktree[]>([]);
-  const [worktreePath, setWorktreePath] = useState("");
+  const [branches, setBranches] = useState<BranchInfo[]>([]);
+  const [folder, setFolder] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  // Every worktree already has a (maybe hidden) session; adopting one shows it.
-  const taken = new Set(sessions.filter((s) => s.visible).map((s) => s.worktreePath));
-  const free = worktrees.filter((w) => !w.bare && !taken.has(w.path));
+  const free = branches.filter((b) => b.checkedOutAt === null);
+  const chosen = mode === "new-branch" ? branch.trim() : existing || free[0]?.name || "";
+  const mine = sessions.filter((s) => s.repoPath === repo.path);
 
   useEffect(() => {
     let live = true;
-    void window.agentmob.repos.worktrees(repo.path).then((res) => {
+    void window.agentmob.repos.branches(repo.path).then((res) => {
       if (!live) return;
-      if (res.ok) setWorktrees(res.value);
+      if (res.ok) setBranches(res.value);
       else setError(res.error);
     });
     return () => {
@@ -35,16 +42,34 @@ export function NewSessionDialog({ repo, sessions, onClose }: Props) {
     };
   }, [repo.path]);
 
-  const selectedPath = worktreePath || free[0]?.path || "";
+  // Show the folder that will be created, as the user types.
+  useEffect(() => {
+    let live = true;
+    if (!chosen) return;
+    void window.agentmob.repos.worktreePathFor(repo.path, chosen).then((p) => live && setFolder(p));
+    return () => {
+      live = false;
+    };
+  }, [repo.path, chosen]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      onClose();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [onClose]);
+
+  const taken = mode === "new-branch" && branches.some((b) => b.name === chosen);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError("");
-    const res =
-      mode === "new-branch"
-        ? await window.agentmob.sessions.create({ kind: "new-branch", repoPath: repo.path, branch: branch.trim(), agent })
-        : await window.agentmob.sessions.create({ kind: "existing", repoPath: repo.path, worktreePath: selectedPath, agent });
+    const res = await window.agentmob.sessions.create({ kind: mode, repoPath: repo.path, branch: chosen, agent });
     setBusy(false);
     if (res.ok) onClose();
     else setError(res.error);
@@ -52,50 +77,69 @@ export function NewSessionDialog({ repo, sessions, onClose }: Props) {
 
   return (
     <div className="dialog-backdrop" onMouseDown={onClose}>
-      <form
-        className="dialog"
-        data-testid="new-session-dialog"
-        onMouseDown={(e) => e.stopPropagation()}
-        onSubmit={(e) => void submit(e)}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") onClose();
-        }}
-      >
+      <form className="dialog dialog-wide" data-testid="new-session-dialog" onMouseDown={(e) => e.stopPropagation()} onSubmit={(e) => void submit(e)}>
         <h2>New session in {repo.name}</h2>
+        <p className="dialog-text">
+          A session gets <strong>its own folder</strong> (a git worktree) on <strong>its own branch</strong>, so its agent never
+          touches the files of another session. All folders share one repository: commits made in one are visible from the
+          others.
+        </p>
 
-        <div className="dialog-modes" role="radiogroup">
+        <div className="dialog-modes" role="radiogroup" aria-label="Branch">
           <label>
-            <input type="radio" checked={mode === "new-branch"} onChange={() => setMode("new-branch")} data-testid="mode-new-branch" />
+            <input type="radio" name="mode" checked={mode === "new-branch"} onChange={() => setMode("new-branch")} data-testid="mode-new-branch" />
             New branch
           </label>
-          <label>
-            <input type="radio" checked={mode === "existing"} onChange={() => setMode("existing")} data-testid="mode-existing" disabled={free.length === 0} />
-            Existing worktree
+          <label title={free.length === 0 ? "Every branch is already open in a folder" : undefined}>
+            <input
+              type="radio"
+              name="mode"
+              checked={mode === "existing-branch"}
+              onChange={() => setMode("existing-branch")}
+              disabled={free.length === 0}
+              data-testid="mode-existing-branch"
+            />
+            Existing branch{free.length === 0 ? " (none free)" : ""}
           </label>
         </div>
 
         {mode === "new-branch" ? (
           <label className="field">
-            Branch
-            <input
-              autoFocus
-              value={branch}
-              onChange={(e) => setBranch(e.target.value)}
-              placeholder="feat/my-change"
-              data-testid="branch-input"
-            />
+            Branch name
+            <input autoFocus value={branch} onChange={(e) => setBranch(e.target.value)} placeholder="feat/my-change" data-testid="branch-input" />
           </label>
         ) : (
           <label className="field">
-            Worktree
-            <select value={selectedPath} onChange={(e) => setWorktreePath(e.target.value)} data-testid="worktree-select">
-              {free.map((w) => (
-                <option key={w.path} value={w.path}>
-                  {w.branch ?? "detached"} — {w.path}
+            Branch (not open in any folder yet)
+            <select value={chosen} onChange={(e) => setExisting(e.target.value)} data-testid="branch-select">
+              {free.map((b) => (
+                <option key={b.name} value={b.name}>
+                  {b.name}
                 </option>
               ))}
             </select>
           </label>
+        )}
+
+        {chosen && !taken && (
+          <p className="dialog-text" data-testid="folder-preview">
+            {mode === "new-branch" ? (
+              <>
+                Creates the branch <strong>{chosen}</strong> from the repo's current commit, in a new folder:
+              </>
+            ) : (
+              <>
+                Checks out <strong>{chosen}</strong> in a new folder:
+              </>
+            )}
+            <br />
+            <span className="mono">{folder}</span>
+          </p>
+        )}
+        {taken && (
+          <p className="dialog-error" data-testid="branch-taken">
+            {chosen} already exists — choose it under "Existing branch" (or open its folder below).
+          </p>
         )}
 
         <label className="field">
@@ -109,6 +153,36 @@ export function NewSessionDialog({ repo, sessions, onClose }: Props) {
           </select>
         </label>
 
+        {mine.length > 0 && (
+          <div className="existing-folders" data-testid="existing-folders">
+            <div className="removal-list-title">Already have a folder? It's already a session:</div>
+            <ul>
+              {mine.map((s) => (
+                <li key={s.id} data-testid="existing-folder" data-branch={s.branch}>
+                  <span>
+                    <strong>{displayName(s)}</strong> <span className="muted">· {whereLabel(s)}</span>
+                  </span>
+                  {s.visible ? (
+                    <span className="muted">open</span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="link-button"
+                      onClick={() => {
+                        onOpen(s);
+                        onClose();
+                      }}
+                      data-testid="open-existing"
+                    >
+                      Open
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         {error && (
           <p className="dialog-error" data-testid="dialog-error">
             {error}
@@ -119,12 +193,7 @@ export function NewSessionDialog({ repo, sessions, onClose }: Props) {
           <button type="button" onClick={onClose}>
             Cancel
           </button>
-          <button
-            type="submit"
-            className="primary"
-            disabled={busy || (mode === "new-branch" ? branch.trim() === "" : !selectedPath)}
-            data-testid="create-session"
-          >
+          <button type="submit" className="primary" disabled={busy || !chosen || taken} data-testid="create-session">
             {busy ? "Creating…" : "Create session"}
           </button>
         </div>

@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { AGENT_LABELS, type AgentStatus, type AppState, type Repo, type Session, type StatusMap } from "@shared/types";
 import { attentionOrder } from "@shared/attention";
+import { defaultName, displayName, MAX_NAME_LENGTH, whereLabel } from "@shared/names";
 import { HookBanner } from "./HookBanner";
+import { Logo } from "./Logo";
 
 const STATUS_LABEL: Record<AgentStatus, string> = {
   busy: "Busy",
@@ -19,15 +21,19 @@ interface Props {
   readonly pageOf: (sessionId: string) => number | null;
   readonly onAddRepo: () => void;
   readonly onNewSession: (repo: Repo) => void;
+  readonly onHelp: () => void;
   readonly onSelect: (session: Session) => void;
   readonly onToggleVisible: (session: Session) => void;
+  readonly onRename: (session: Session, name: string) => void;
   readonly onEnd: (session: Session) => void;
   readonly onRemove: (session: Session) => void;
 }
 
-/** Repos and their sessions: status dot, name, agent, branch, eye toggle (SPEC §3). */
-export function Sidebar({ state, statuses, loaded, notice, pageOf, onAddRepo, onNewSession, onSelect, onToggleVisible, onEnd, onRemove }: Props) {
+/** Repos and their sessions: status, name, agent, where the files live, eye, menu (SPEC §3). */
+export function Sidebar(props: Props) {
+  const { state, statuses, loaded, notice, pageOf, onAddRepo, onNewSession, onHelp } = props;
   const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
   useEffect(() => {
     if (!menuFor) return;
     const close = () => setMenuFor(null);
@@ -37,9 +43,13 @@ export function Sidebar({ state, statuses, loaded, notice, pageOf, onAddRepo, on
   const statusOf = (s: Session): AgentStatus => statuses[s.id] ?? "unknown";
   const sessions = attentionOrder(state.sessions, statusOf);
   const needsHook = state.sessions.some((s) => s.agent === "claude");
+
   return (
     <aside className="sidebar" data-testid="sidebar">
-      <div className="brand">AgentMob</div>
+      <div className="brand">
+        <Logo size={20} />
+        AgentMob
+      </div>
       <button type="button" className="sidebar-button" onClick={onAddRepo} data-testid="add-repo">
         + Add repo
       </button>
@@ -52,98 +62,167 @@ export function Sidebar({ state, statuses, loaded, notice, pageOf, onAddRepo, on
             <span className="repo-name" title={repo.path}>
               {repo.name}
             </span>
-            <button type="button" className="link-button" onClick={() => onNewSession(repo)} data-testid="new-session">
-              + Session
-            </button>
+            <span className="repo-actions">
+              <button type="button" className="help-button" onClick={onHelp} title="How sessions and worktrees work" data-testid="help">
+                ?
+              </button>
+              <button type="button" className="link-button" onClick={() => onNewSession(repo)} data-testid="new-session">
+                + Session
+              </button>
+            </span>
           </div>
           {sessions
             .filter((s) => s.repoPath === repo.path)
             .map((s) => (
-              <div
-                className={`session-row${s.visible ? "" : " session-hidden"}${statusOf(s) === "waiting" ? " session-waiting" : ""}`}
+              <SessionRow
                 key={s.id}
-                data-testid="session-row"
-                data-session-id={s.id}
-                data-branch={s.branch}
-                data-visible={s.visible}
-                data-status={statusOf(s)}
-                onClick={() => onSelect(s)}
-              >
-                <span className={`status-dot status-${statusOf(s)}`} title={STATUS_LABEL[statusOf(s)]} data-testid="status-dot" />
-                <span className="session-name">Session {s.slot + 1}</span>
-                <span className="session-agent">
-                  {pageOf(s.id) !== null && (
-                    <span className="page-badge" title="Page" data-testid="page-badge">
-                      p{(pageOf(s.id) ?? 0) + 1}
-                    </span>
-                  )}
-                  {AGENT_LABELS[s.agent]}
-                </span>
-                <span className="session-controls">
-                <button
-                  type="button"
-                  className="row-menu-button"
-                  title="End or remove…"
-                  aria-haspopup="menu"
-                  aria-expanded={menuFor === s.id}
-                  onMouseDown={(e) => e.stopPropagation()}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setMenuFor((m) => (m === s.id ? null : s.id));
-                  }}
-                  data-testid="row-menu"
-                >
-                  ⋯
-                </button>
-                <button
-                  type="button"
-                  className={`eye${s.visible ? " eye-on" : ""}`}
-                  aria-pressed={s.visible}
-                  title={s.visible ? "Hide (keeps running)" : "Show"}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onToggleVisible(s);
-                  }}
-                  data-testid="eye-toggle"
-                >
-                  {s.visible ? "◉" : "○"}
-                </button>
-                </span>
-                {menuFor === s.id && (
-                  <div className="row-menu" role="menu" data-testid="row-menu-popup" onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setMenuFor(null);
-                        onEnd(s);
-                      }}
-                      data-testid="menu-end"
-                    >
-                      End session…
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setMenuFor(null);
-                        onRemove(s);
-                      }}
-                      data-testid="menu-remove"
-                    >
-                      Remove session…
-                    </button>
-                  </div>
-                )}
-                <span className="session-branch" title={s.worktreePath}>
-                  {s.branch}
-                </span>
-              </div>
+                session={s}
+                status={statusOf(s)}
+                page={pageOf(s.id)}
+                menuOpen={menuFor === s.id}
+                renaming={renaming === s.id}
+                onMenu={(open) => setMenuFor(open ? s.id : null)}
+                onRenaming={(on) => setRenaming(on ? s.id : null)}
+                {...props}
+              />
             ))}
         </div>
       ))}
 
-      {loaded && state.repos.length === 0 && <p className="empty">No repos yet. Add one to start a session.</p>}
+      {loaded && state.repos.length === 0 && (
+        <div className="empty">
+          <p>No repos yet. Add a git repository to start a session.</p>
+          <button type="button" className="link-button" onClick={onHelp} data-testid="help-empty">
+            How does it work?
+          </button>
+        </div>
+      )}
     </aside>
+  );
+}
+
+interface RowProps extends Props {
+  readonly session: Session;
+  readonly status: AgentStatus;
+  readonly page: number | null;
+  readonly menuOpen: boolean;
+  readonly renaming: boolean;
+  readonly onMenu: (open: boolean) => void;
+  readonly onRenaming: (on: boolean) => void;
+}
+
+function SessionRow({ session: s, status, page, menuOpen, renaming, onMenu, onRenaming, onSelect, onToggleVisible, onRename, onEnd, onRemove }: RowProps) {
+  const name = displayName(s);
+  const showBranch = name !== s.branch;
+  const item = (testId: string, label: string, hint: string, run: () => void) => (
+    <button
+      type="button"
+      role="menuitem"
+      onClick={() => {
+        onMenu(false);
+        run();
+      }}
+      data-testid={testId}
+    >
+      <span className="menu-label">{label}</span>
+      <span className="menu-hint">{hint}</span>
+    </button>
+  );
+  return (
+    <div
+      className={`session-row${s.visible ? "" : " session-hidden"}${status === "waiting" ? " session-waiting" : ""}`}
+      data-testid="session-row"
+      data-session-id={s.id}
+      data-branch={s.branch}
+      data-name={name}
+      data-visible={s.visible}
+      data-status={status}
+      onClick={() => !renaming && onSelect(s)}
+    >
+      <span className={`status-dot status-${status}`} title={STATUS_LABEL[status]} data-testid="status-dot" />
+      {renaming ? (
+        <input
+          className="rename-input"
+          autoFocus
+          defaultValue={s.name ?? ""}
+          placeholder={defaultName(s)}
+          maxLength={MAX_NAME_LENGTH}
+          onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            if (e.key === "Enter") {
+              onRename(s, e.currentTarget.value);
+              onRenaming(false);
+            } else if (e.key === "Escape") onRenaming(false);
+          }}
+          onBlur={(e) => {
+            onRename(s, e.currentTarget.value);
+            onRenaming(false);
+          }}
+          data-testid="rename-input"
+        />
+      ) : (
+        <span
+          className="session-name"
+          title={`${name} — double-click to rename`}
+          onDoubleClick={(e) => {
+            e.stopPropagation();
+            onRenaming(true);
+          }}
+          data-testid="session-name"
+        >
+          {name}
+        </span>
+      )}
+      <span className="session-agent">
+        {page !== null && (
+          <span className="page-badge" title="Page" data-testid="page-badge">
+            p{page + 1}
+          </span>
+        )}
+        {AGENT_LABELS[s.agent]}
+      </span>
+      <span className="session-controls">
+        <button
+          type="button"
+          className="row-menu-button"
+          title="Rename, stop or delete…"
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            onMenu(!menuOpen);
+          }}
+          data-testid="row-menu"
+        >
+          ⋯
+        </button>
+        <button
+          type="button"
+          className={`eye${s.visible ? " eye-on" : ""}`}
+          aria-pressed={s.visible}
+          title={s.visible ? "Hide the tile (everything keeps running)" : "Show the tile"}
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleVisible(s);
+          }}
+          data-testid="eye-toggle"
+        >
+          {s.visible ? "◉" : "○"}
+        </button>
+      </span>
+      {menuOpen && (
+        <div className="row-menu" role="menu" data-testid="row-menu-popup" onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+          {item("menu-rename", "Rename…", `Default: ${defaultName(s)}`, () => onRenaming(true))}
+          {item("menu-end", "Stop agent & shell…", "Ends what runs in it. Folder, files and branch stay.", () => onEnd(s))}
+          {item("menu-remove", "Delete session…", "Deletes its folder after showing what would be lost.", () => onRemove(s))}
+        </div>
+      )}
+      <span className="session-branch" title={s.worktreePath} data-testid="session-where">
+        {showBranch && <span className="session-branch-name">⎇ {s.branch} · </span>}
+        {whereLabel(s)}
+      </span>
+    </div>
   );
 }

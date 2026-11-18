@@ -45,6 +45,8 @@ export interface Session {
   readonly slot: number;
   readonly port: number;
   readonly agent: AgentKind;
+  /** Name chosen by the user; null = named after the branch (shared/names.ts). */
+  readonly name: string | null;
   readonly visible: boolean;
   /** When the tile was last opened (ms epoch); orders newly opened tiles. */
   readonly shownAt: number;
@@ -66,7 +68,15 @@ export interface AppState {
 
 export type CreateSessionRequest =
   | { readonly kind: "new-branch"; readonly repoPath: string; readonly branch: string; readonly agent: AgentKind }
+  /** A new worktree folder for a branch that exists but isn't checked out anywhere. */
+  | { readonly kind: "existing-branch"; readonly repoPath: string; readonly branch: string; readonly agent: AgentKind }
   | { readonly kind: "existing"; readonly repoPath: string; readonly worktreePath: string; readonly agent: AgentKind };
+
+export interface BranchInfo {
+  readonly name: string;
+  /** Worktree folder that has it checked out, or null. */
+  readonly checkedOutAt: string | null;
+}
 
 export type Result<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: string };
 
@@ -87,9 +97,18 @@ export interface DiffFile {
   readonly status: DiffFileStatus;
 }
 
+/**
+ * branch: the branch since it left the base + uncommitted; unpushed: on the base
+ * branch itself, vs its upstream; uncommitted: vs HEAD only.
+ */
+export type DiffScope = "branch" | "unpushed" | "uncommitted";
+
 export interface DiffSummary {
-  /** What the worktree is compared with, e.g. "main" (or "HEAD" when no base exists). */
+  /** What the worktree is compared with, e.g. "main", "origin/main" or "HEAD". */
   readonly base: string;
+  readonly scope: DiffScope;
+  /** The worktree's branch (null when detached). */
+  readonly branch: string | null;
   readonly files: readonly DiffFile[];
   /** More files changed than are listed (the list is capped). */
   readonly truncated: boolean;
@@ -201,6 +220,10 @@ export interface AgentmobApi {
     /** Opens the folder picker; adds the chosen repo. `null` = cancelled. */
     add(): Promise<Result<Repo> | null>;
     worktrees(repoPath: string): Promise<Result<Worktree[]>>;
+    /** Local branches and where each is checked out (null: nowhere). */
+    branches(repoPath: string): Promise<Result<BranchInfo[]>>;
+    /** Where a new branch's worktree folder would go. */
+    worktreePathFor(repoPath: string, branch: string): Promise<string>;
   };
   readonly sessions: {
     create(req: CreateSessionRequest): Promise<Result<Session>>;
@@ -210,6 +233,8 @@ export interface AgentmobApi {
     /** What removing would affect: changes, ignored files, unmerged/unpushed commits. */
     removalCheck(sessionId: string): Promise<Result<RemovalCheck>>;
     remove(req: RemoveRequest): Promise<Result<RemoveOutcome>>;
+    /** Renames a session; "" goes back to the branch name. */
+    rename(sessionId: string, name: string): Promise<Result<null>>;
     /** Moves an open session to `toIndex` in the page order (clamped). */
     move(sessionId: string, toIndex: number): Promise<Result<null>>;
     /** Types the agent's launch command into the session's agent pane. */

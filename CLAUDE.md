@@ -32,6 +32,8 @@ see "Harness evolution" below.
 - Verify with `npm run verify` (stops at first failure; `--from <step>` to resume).
 - Tile drag-and-drop is HTML5 DnD: Playwright `dragTo` drives it in Electron. Don't
   change the DOM inside `dragstart` (Chromium cancels the drag) — defer with a timeout.
+- Scripts run with `electron <file>.mjs` (e.g. `npm run icon`): no top-level `await` before
+  `app.whenReady()` resolves — in an ESM main script it blocks "ready" forever.
 - Preview views are native layers: `page.screenshot()` can't see them. Use
   `screenshotWithViews()` / `previewInfo()` from `e2e/helpers.ts`.
 

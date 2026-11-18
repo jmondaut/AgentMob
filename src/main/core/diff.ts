@@ -1,6 +1,6 @@
 // Pure helpers for the Diff tab (SPEC §6): which base to diff against, parsing git's
 // `-z` output, and what a renderer may ask to read.
-import type { DiffFile, DiffFileStatus } from "@shared/types";
+import type { DiffFile, DiffFileStatus, DiffScope } from "@shared/types";
 
 /** Preferred base branches, in order, after the remote's default branch. */
 export const BASE_CANDIDATES = ["main", "master", "trunk", "develop"] as const;
@@ -21,6 +21,27 @@ export function chooseBase(remoteHead: string | null, localBranches: readonly st
   }
   for (const c of BASE_CANDIDATES) if (local.has(c)) return c;
   return mainWorktreeBranch;
+}
+
+export interface DiffTarget {
+  /** What the diff starts from: the merge base with this ref, or HEAD itself. */
+  readonly from: { readonly mergeBaseWith: string } | "HEAD";
+  readonly scope: DiffScope;
+  /** Shown as "vs <label>". */
+  readonly label: string;
+}
+
+/**
+ * What the Diff tab compares (SPEC §6). Normally the branch since it left the base.
+ * A worktree *on* the base branch (the repo folder on main) would compare main with
+ * main and show nothing once the agent commits — so: its upstream when it has one
+ * (unpushed + uncommitted), else uncommitted changes only.
+ */
+export function diffTarget(branch: string | null, base: string | null, upstream: string | null): DiffTarget {
+  const onBase = !!branch && !!base && (base === branch || base === `origin/${branch}`);
+  if (base && !onBase) return { from: { mergeBaseWith: base }, scope: "branch", label: base };
+  if (upstream) return { from: { mergeBaseWith: upstream }, scope: "unpushed", label: upstream };
+  return { from: "HEAD", scope: "uncommitted", label: "HEAD" };
 }
 
 const STATUS: Record<string, DiffFileStatus> = { A: "added", M: "modified", D: "deleted", T: "modified" };
