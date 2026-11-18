@@ -3,8 +3,36 @@
 Run several coding-agent CLIs (Claude Code, Copilot CLI, Codex…) side by side on
 separate git worktrees — each with its own shell, status, diff and browser preview.
 
-Built iteratively with Claude Code. Start a session in this folder and run `/iterate`.
+## Run it
+```bash
+npm install
+npm run dev
+```
+macOS (Apple Silicon), Node ≥ 24, `tmux` and `git` on the machine.
+
+## Use it
+- **+ Add repo** → pick a git repository. Its worktrees (including ones made with
+  `git worktree add` or `claude --worktree`) appear in the sidebar, hidden.
+- **+ Session** → new branch (worktree next to the repo in `<repo>-worktrees/`) or an
+  existing worktree; pick the agent. The eye toggles a tile; at most 4 are shown.
+- Each tile: agent pane (top) + shell pane, both real shells in the worktree with
+  `PORT` (3100 + 100 × slot) and `AGENTMOB_SESSION_ID` set. Panes live in tmux
+  (`tmux -L agentmob`), so quitting AgentMob never stops an agent.
+- **Claude / Copilot / Codex** buttons type the CLI's command into the agent pane.
+- **⌘↵** maximises the focused tile; dividers are draggable.
+- Status dots: green busy · amber waiting (floats to the top, flashes when hidden) ·
+  grey idle. Claude Code reports through a hook AgentMob offers to install (it asks
+  first, keeps a backup of `~/.claude/settings.json`); other CLIs use a heuristic.
+- **Diff** tab: the worktree vs its base branch, live. **Preview** tab: a sandboxed
+  browser per session (own cookies); click a URL in a pane to open it there,
+  ⌘-click for Chrome. Pop-ups open in a panel under the page.
+
+## Develop
+`npm run verify` runs everything (typecheck, lint, security scan, hook self-test,
+unit, dev launch, build, Electron e2e). Tests never touch your tmux server, repos,
+`~/.claude` or a real agent.
 
 - Product spec: [docs/SPEC.md](docs/SPEC.md)
-- Roadmap: [docs/ROADMAP.md](docs/ROADMAP.md)
+- Roadmap and per-iteration notes: [docs/ROADMAP.md](docs/ROADMAP.md),
+  [docs/iterations/](docs/iterations/)
 - How it's built (the Claude Code harness): [docs/HARNESS.md](docs/HARNESS.md)
