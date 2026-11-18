@@ -45,6 +45,20 @@ listed for review.
 - The ⋯ menu spans the sidebar's width (it was clipped on the left at 250 px).
 - The diff's empty-state explanation sits in the editor area, not the narrow file list.
 
+## Follow-up: the user's screenshot (after the first commit)
+The screenshot arrived: the Diff tab listed an untracked `…2026-11-18-bug-fixes/` and
+then failed with **"bad request"**. It was a worktree an agent had created *inside*
+the repo folder: git lists such a folder (any folder with its own `.git`) as `dir/`,
+and the trailing slash failed the path check. Fixed:
+- this repo's own worktrees inside the folder are left out of the diff (they're
+  sessions of their own and appear in the sidebar);
+- other nested repositories are listed as folders (▸ `vendor/lib/`) with an
+  explanation instead of an error;
+- the file list is right-to-left (long paths cut on the left), which moved the
+  slash to the front (`…bug-fixes.` in the screenshot): names are now isolated
+  with `<bdi>`.
+e2e: "a worktree or repository nested in the repo folder never breaks the diff".
+
 ## Friction
 - The screenshot the user attached for the empty diff never arrived; the cause was
   inferred and reproduced (session on `main` itself). Worth re-checking with the user.

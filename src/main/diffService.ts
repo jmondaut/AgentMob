@@ -7,7 +7,7 @@ import { execFile } from "node:child_process";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import type { DiffSummary, FileDiff, Result, Session } from "@shared/types";
 import { diffTarget, isRelevantChange, looksBinary, mergeFileLists, parseNameStatusZ, parseUntrackedZ } from "./core/diff";
-import { baseBranchFor, git, GIT_BIN } from "./git";
+import { baseBranchFor, git, GIT_BIN, listWorktrees } from "./git";
 import { gitEnv } from "./core/tmux";
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
@@ -122,7 +122,9 @@ export class DiffService {
     const root = resolve(session.worktreePath);
     const abs = resolve(root, path);
     if (!abs.startsWith(root + sep) || relative(root, abs) !== path) return fail("path escapes the worktree");
-    const skipped = (why: "binary" | "too-large"): Result<FileDiff> => ({ ok: true, value: { path, original: "", modified: "", skipped: why } });
+    const skipped = (why: "binary" | "too-large" | "nested"): Result<FileDiff> => ({ ok: true, value: { path, original: "", modified: "", skipped: why } });
+
+    if (entry.nested) return skipped("nested");
 
     // Base side: size first, so a huge blob is never buffered.
     let original: Buffer = Buffer.alloc(0);
@@ -204,7 +206,7 @@ export class DiffService {
       git(root, ["diff", "--name-status", "-z", "--no-renames", "--no-ext-diff", mergeBase, "--"]),
       git(root, ["ls-files", "--others", "--exclude-standard", "-z"]),
     ]);
-    const all = mergeFileLists(parseNameStatusZ(tracked), parseUntrackedZ(untracked));
+    const all = mergeFileLists(parseNameStatusZ(tracked), parseUntrackedZ(untracked, await this.nestedWorktrees(session)));
     const summary: DiffSummary = {
       base: target.label,
       scope: target.scope,
@@ -215,6 +217,18 @@ export class DiffService {
     w.mergeBase = mergeBase;
     w.last = summary;
     return summary;
+  }
+
+  /** This repo's other worktrees that sit inside this worktree's folder, as relative paths. */
+  private async nestedWorktrees(session: Session): Promise<Set<string>> {
+    const real = (p: string) => realpath(p).catch(() => resolve(p));
+    const root = await real(session.worktreePath);
+    const out = new Set<string>();
+    for (const w of await listWorktrees(session.repoPath).catch(() => [])) {
+      const p = await real(w.path);
+      if (p !== root && p.startsWith(root + sep)) out.add(relative(root, p));
+    }
+    return out;
   }
 
   private baseFor(session: Session): Promise<string | null> {

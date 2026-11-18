@@ -95,6 +95,8 @@ export interface DiffFile {
   /** Path relative to the worktree root. */
   readonly path: string;
   readonly status: DiffFileStatus;
+  /** A folder holding its own git repository (git lists it as `dir/`): not a file to open. */
+  readonly nested?: true;
 }
 
 /**
@@ -119,7 +121,7 @@ export interface FileDiff {
   readonly original: string;
   readonly modified: string;
   /** Not shown as text: binary or larger than the limit. */
-  readonly skipped: "binary" | "too-large" | null;
+  readonly skipped: "binary" | "too-large" | "nested" | null;
 }
 
 /** Where a preview view sits, in the main window's content coordinates (CSS px). */

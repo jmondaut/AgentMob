@@ -167,3 +167,40 @@ test("Stop and Delete say plainly what happens and what's kept", async () => {
   await page.screenshot({ path: join(SCREENS, "feedback-delete-dialog.png") });
   await page.keyboard.press("Escape");
 });
+
+test("a worktree or repository nested in the repo folder never breaks the diff (\"bad request\")", async () => {
+  const { page } = ctx;
+  // What the user hit: an agent created a worktree *inside* the repo folder, and a
+  // vendored repository sits there too. git lists both as untracked "dir/".
+  git("worktree", "add", "-q", "-b", "chore/bug-fixes", join(repo, ".worktrees", "2026-11-18-bug-fixes"));
+  execFileSync("git", ["init", "-q", join(repo, "vendor", "lib")]);
+  writeFileSync(join(repo, "vendor", "lib", "x.txt"), "x\n");
+  writeFileSync(join(repo, "TODO.md"), "todo\n"); // a plain untracked file triggers a refresh
+
+  const tile = tileFor(page, "main");
+  const nested = tile.locator('[data-testid=diff-file][data-path="vendor/lib"]');
+  await expect(nested).toBeVisible({ timeout: 10_000 });
+  await expect(nested).toHaveAttribute("data-nested", "true");
+  await expect(nested.locator(".diff-path")).toHaveText("vendor/lib/");
+  // Rendered left-to-right: the slash is at the end, not the start.
+  const slashAtEnd = await nested.locator(".diff-path bdi").evaluate((el) => {
+    const range = document.createRange();
+    const text = el.firstChild as Text;
+    range.setStart(text, text.length - 1);
+    range.setEnd(text, text.length);
+    const slash = range.getBoundingClientRect();
+    return slash.left >= el.getBoundingClientRect().left + el.getBoundingClientRect().width / 2;
+  });
+  expect(slashAtEnd).toBe(true);
+  // This repo's own worktree is a session of its own, not a diff entry.
+  await expect(tile.locator('[data-testid=diff-file][data-path^=".worktrees"]')).toHaveCount(0);
+  await expect(row(page, "chore/bug-fixes")).toBeVisible({ timeout: 5_000 });
+
+  await nested.click();
+  await expect(tile.getByTestId("diff-skipped")).toContainText("its own git repository");
+  await expect(tile.locator(".diff-error")).toHaveCount(0);
+  await tile.locator('[data-testid=diff-file][data-path="TODO.md"]').click();
+  await expect(tile.getByTestId("diff-editor")).toHaveAttribute("data-path", "TODO.md");
+  await expect(tile.locator(".diff-error")).toHaveCount(0);
+  await page.screenshot({ path: join(SCREENS, "feedback-diff-nested.png") });
+});

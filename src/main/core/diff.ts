@@ -61,11 +61,21 @@ export function parseNameStatusZ(out: string): DiffFile[] {
 }
 
 /** Parses `git ls-files --others --exclude-standard -z` (untracked files). */
-export function parseUntrackedZ(out: string): DiffFile[] {
+/**
+ * Parses `git ls-files --others --exclude-standard -z`. A folder with its own `.git`
+ * (a nested repository, or a worktree created inside this one) is listed as `dir/`:
+ * it becomes a `nested` entry. Folders in `skip` (worktrees of this same repository,
+ * relative to this worktree — they're sessions of their own) are left out.
+ */
+export function parseUntrackedZ(out: string, skip: ReadonlySet<string> = new Set()): DiffFile[] {
   return out
     .split("\0")
     .filter((p) => p.length > 0)
-    .map((path) => ({ path, status: "untracked" as const }));
+    .flatMap((raw): DiffFile[] => {
+      if (!raw.endsWith("/")) return [{ path: raw, status: "untracked" }];
+      const path = raw.replace(/\/+$/, "");
+      return path && !skip.has(path) ? [{ path, status: "untracked", nested: true }] : [];
+    });
 }
 
 /** Tracked changes + untracked files, sorted by path, no duplicates. */

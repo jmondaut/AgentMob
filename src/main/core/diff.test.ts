@@ -30,6 +30,13 @@ describe("parsers", () => {
       { path: "dir/b c.txt", status: "untracked" },
     ]);
   });
+  it("turns nested repositories (dir/) into folder entries and leaves out this repo's worktrees", () => {
+    const out = "notes.md\0.worktrees/2026-11-18-bug-fixes/\0vendor/lib/\0";
+    expect(parseUntrackedZ(out, new Set([".worktrees/2026-11-18-bug-fixes"]))).toEqual([
+      { path: "notes.md", status: "untracked" },
+      { path: "vendor/lib", status: "untracked", nested: true },
+    ]);
+  });
   it("merge and sort, tracked first wins", () => {
     expect(mergeFileLists([{ path: "b", status: "modified" }], [{ path: "a", status: "untracked" }, { path: "b", status: "untracked" }])).toEqual([
       { path: "a", status: "untracked" },

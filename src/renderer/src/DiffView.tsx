@@ -123,9 +123,13 @@ export function DiffView({ sessionId, active }: { readonly sessionId: string; re
             data-testid="diff-file"
             data-path={f.path}
             data-status={f.status}
+            data-nested={f.nested ? "true" : undefined}
           >
-            <span className="diff-mark">{STATUS_MARK[f.status]}</span>
-            <span className="diff-path">{f.path}</span>
+            <span className="diff-mark">{f.nested ? "▸" : STATUS_MARK[f.status]}</span>
+            {/* <bdi>: the list is right-to-left (long paths cut on the left) — keep slashes in place. */}
+            <span className="diff-path">
+              <bdi>{f.nested ? `${f.path}/` : f.path}</bdi>
+            </span>
           </button>
         ))}
         {summary?.truncated && <div className="diff-empty">Only the first {files.length} files are listed.</div>}
@@ -140,7 +144,11 @@ export function DiffView({ sessionId, active }: { readonly sessionId: string; re
         )}
         {shown?.skipped && (
           <div className="diff-skipped" data-testid="diff-skipped">
-            {shown.skipped === "binary" ? "Binary file — not shown." : "File too large to show."}
+            {shown.skipped === "binary"
+              ? "Binary file — not shown."
+              : shown.skipped === "nested"
+                ? `${shown.path}/ is a folder with its own git repository (a nested repo or a worktree of another project). Its files aren't part of this diff.`
+                : "File too large to show."}
           </div>
         )}
         <div className="diff-editor" ref={host} data-testid="diff-editor" data-path={shown?.path ?? ""} />
