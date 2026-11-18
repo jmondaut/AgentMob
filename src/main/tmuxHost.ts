@@ -17,6 +17,8 @@ import {
   TMUX_CONFIG,
   tmuxSocketName,
   type AttachSpec,
+  captureAllArgs,
+  killSessionArgs,
 } from "./core/tmux";
 import { findExecutable, searchDirs } from "./which";
 
@@ -45,6 +47,16 @@ export class TmuxHost {
 
   async hasSession(name: string): Promise<boolean> {
     return this.run(hasSessionArgs(this.socket, name)).then(() => true, () => false);
+  }
+
+  /** Plain-text history + screen of a session ("" if it doesn't exist). */
+  async captureAll(name: string): Promise<string> {
+    return this.run(captureAllArgs(this.socket, name)).catch(() => "");
+  }
+
+  /** Stops one AgentMob tmux session (its shell and whatever runs in it). */
+  async killSession(name: string): Promise<void> {
+    if (await this.hasSession(name)) await this.run(killSessionArgs(this.socket, name));
   }
 
   async captureHistory(name: string): Promise<string> {

@@ -14,12 +14,22 @@ macOS (Apple Silicon), Node ≥ 24, `tmux` and `git` on the machine.
 - **+ Add repo** → pick a git repository. Its worktrees (including ones made with
   `git worktree add` or `claude --worktree`) appear in the sidebar, hidden.
 - **+ Session** → new branch (worktree next to the repo in `<repo>-worktrees/`) or an
-  existing worktree; pick the agent. The eye toggles a tile; at most 4 are shown.
+  existing worktree; pick the agent. The eye opens or hides a tile (hidden keeps running).
 - Each tile: agent pane (top) + shell pane, both real shells in the worktree with
   `PORT` (3100 + 100 × slot) and `AGENTMOB_SESSION_ID` set. Panes live in tmux
   (`tmux -L agentmob`), so quitting AgentMob never stops an agent.
 - **Claude / Copilot / Codex** buttons type the CLI's command into the agent pane.
-- **⌘↵** maximises the focused tile; dividers are draggable.
+- **Pages:** "Tiles per page" (1–9, default 4) in the status bar. The grid grows as
+  you open sessions (1, 2, 2+1, 2×2, 3+2…); past the setting they go on page 2, 3…
+  (tabs in the status bar, ⌘⇧[ / ⌘⇧]). Every open session keeps running, preview
+  included. Drag a tile by its header onto another tile or a page tab to reorder.
+- **⌘↵** maximises the focused tile (the others keep running); same key restores.
+  Dividers are draggable.
+- **⋯ on a sidebar row → End session…** stops its agent and shell (files kept), or
+  **Remove session…** shows what's at stake (uncommitted, untracked and ignored
+  files, unmerged / unpushed commits) and removes the worktree without losing
+  anything you didn't tick: changes are stashed, the branch is kept unless merged and
+  asked for, terminal history can be saved to a file.
 - Status dots: green busy · amber waiting (floats to the top, flashes when hidden) ·
   grey idle. Claude Code reports through a hook AgentMob offers to install (it asks
   first, keeps a backup of `~/.claude/settings.json`); other CLIs use a heuristic.

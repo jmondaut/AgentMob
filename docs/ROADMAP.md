@@ -88,7 +88,7 @@ replaces the first; other sessions are unaffected.
 session (per page 4) lands on page 2 and page 1's tiles keep their terminal output and
 preview page; dragging a tile to page 2 moves it; ⌘↵ and back restores the page.
 
-## Iteration 8 — End and remove sessions  · status: in progress
+## Iteration 8 — End and remove sessions  · status: done
 - Sidebar row menu: **End session** (stops both tmux panes; files, branch kept) and
   **Remove session…** (dialog with safety checks: uncommitted/untracked files,
   ignored files that would be lost, commits not on the base branch / not pushed).
@@ -105,4 +105,4 @@ tooling (re-check when a fixed version ships) · pty output flow control
 (pause node-pty when the renderer falls behind) · "Uninstall status hook" button
 (`uninstallHooks` exists) · nicer rendering of new files in the Diff tab · show OSC 8 link targets on hover ·
 downloads from previews (blocked for now) · Notifications for waiting sessions · PR/CI status via `gh` · bulk cleanup of
-ended sessions · command palette · Copilot CLI hooks if supported.
+ended sessions · "Reveal in Finder" for saved terminal history · command palette · Copilot CLI hooks if supported.

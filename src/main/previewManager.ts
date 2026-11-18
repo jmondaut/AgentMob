@@ -102,6 +102,13 @@ export class PreviewManager {
     if (!popup.view.webContents.isDestroyed()) popup.view.webContents.close();
   }
 
+  /** Clears a session's cookies, storage and cache (its partition). */
+  async clearStorage(sessionId: string): Promise<void> {
+    const ses = electronSession.fromPartition(partitionFor(sessionId));
+    await ses.clearStorageData();
+    await ses.clearCache();
+  }
+
   closeAll(): void {
     for (const id of [...this.previews.keys()]) this.close(id);
   }

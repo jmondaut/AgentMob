@@ -1,7 +1,7 @@
 // Runtime validation of IPC payloads. Types say what the renderer *should* send;
 // these functions check what it *did* send before main acts on it.
 import { clampPerPage, MAX_PER_PAGE, MIN_PER_PAGE } from "@shared/layout";
-import type { AgentKind, CreateSessionRequest, LayoutState, PaneKind, Repo, Result, Session, TerminalOpenRequest } from "@shared/types";
+import type { AgentKind, CreateSessionRequest, LayoutState, PaneKind, RemoveRequest, Repo, Result, Session, TerminalOpenRequest } from "@shared/types";
 
 const AGENTS: readonly AgentKind[] = ["claude", "copilot", "codex", "shell"];
 const PANES: readonly PaneKind[] = ["agent", "shell"];
@@ -85,6 +85,17 @@ export function sanitizeStoredState(raw: unknown): { repos: Repo[]; sessions: Se
     ? rawLayout.order.filter((x): x is string => isSessionId(x))
     : [...sessions].filter((s) => s.visible).sort((a, b) => a.slot - b.slot).map((s) => s.id);
   return { repos, sessions, layout: { order, perPage: clampPerPage(rawLayout.perPage) } };
+}
+
+const REMOVE_FLAGS = ["removeWorktree", "stash", "ignoredAcknowledged", "deleteBranch", "clearPreview", "saveHistory"] as const;
+
+/** A removal request: a session id, six booleans and a count, nothing else kept. */
+export function parseRemoveRequest(x: unknown): Result<RemoveRequest> {
+  if (!isRecord(x) || !isSessionId(x.sessionId)) return err("bad session");
+  if (!REMOVE_FLAGS.every((k) => typeof x[k] === "boolean")) return err("bad options");
+  if (!Number.isInteger(x.ignoredSeen) || (x.ignoredSeen as number) < 0 || (x.ignoredSeen as number) > 1_000_000) return err("bad options");
+  const flags = Object.fromEntries(REMOVE_FLAGS.map((k) => [k, x[k] as boolean])) as Record<(typeof REMOVE_FLAGS)[number], boolean>;
+  return ok({ sessionId: x.sessionId, ...flags, ignoredSeen: x.ignoredSeen as number });
 }
 
 /** Tiles per page from the renderer: an integer 1–9. */

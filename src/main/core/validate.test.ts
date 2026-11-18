@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseBounds, isAbsolutePath, isTermId, isTermSize, parseCreateSession, parseTerminalOpen, sanitizeStoredState, isPerPage, isOrderIndex } from "./validate";
+import { parseBounds, isAbsolutePath, isTermId, isTermSize, parseCreateSession, parseTerminalOpen, sanitizeStoredState, isPerPage, isOrderIndex, parseRemoveRequest } from "./validate";
 
 describe("parseCreateSession", () => {
   it("accepts both request kinds", () => {
@@ -106,5 +106,22 @@ describe("parseBounds", () => {
     for (const bad of [null, {}, { x: 1, y: 2, width: -1, height: 2 }, { x: Number.NaN, y: 0, width: 1, height: 1 }, { x: "1", y: 0, width: 1, height: 1 }, { x: 0, y: 0, width: 1e9, height: 1 }]) {
       expect(parseBounds(bad), JSON.stringify(bad)).toBeNull();
     }
+  });
+});
+
+describe("parseRemoveRequest", () => {
+  const good = { sessionId: "0123456789", removeWorktree: true, stash: false, ignoredAcknowledged: false, ignoredSeen: 2, deleteBranch: false, clearPreview: true, saveHistory: true };
+  it("keeps exactly the id, the six flags and the ignored count", () => {
+    expect(parseRemoveRequest({ ...good, extra: "rm -rf" })).toEqual({ ok: true, value: good });
+  });
+  it("rejects bad ids and non-boolean flags", () => {
+    expect(parseRemoveRequest({ ...good, sessionId: "../x" }).ok).toBe(false);
+    expect(parseRemoveRequest({ ...good, deleteBranch: "yes" }).ok).toBe(false);
+    expect(parseRemoveRequest({ ...good, ignoredSeen: -1 }).ok).toBe(false);
+    expect(parseRemoveRequest({ ...good, ignoredSeen: 1.5 }).ok).toBe(false);
+    const missing: Record<string, unknown> = { ...good };
+    delete missing.stash;
+    expect(parseRemoveRequest(missing).ok).toBe(false);
+    expect(parseRemoveRequest(null).ok).toBe(false);
   });
 });

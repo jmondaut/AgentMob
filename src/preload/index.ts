@@ -36,6 +36,9 @@ const api: AgentmobApi = {
     setVisible: (sessionId, visible) => ipcRenderer.invoke(IPC.sessionsSetVisible, sessionId, visible),
     launch: (sessionId, agent) => ipcRenderer.invoke(IPC.sessionsLaunch, sessionId, agent),
     move: (sessionId, toIndex) => ipcRenderer.invoke(IPC.sessionsMove, sessionId, toIndex),
+    end: (sessionId, saveHistory) => ipcRenderer.invoke(IPC.sessionsEnd, sessionId, saveHistory),
+    removalCheck: (sessionId) => ipcRenderer.invoke(IPC.sessionsRemovalCheck, sessionId),
+    remove: (req) => ipcRenderer.invoke(IPC.sessionsRemove, req),
   }),
   layout: Object.freeze({
     setPerPage: (perPage) => ipcRenderer.invoke(IPC.layoutSetPerPage, perPage),

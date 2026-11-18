@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { AGENT_LABELS, type AgentStatus, type AppState, type Repo, type Session, type StatusMap } from "@shared/types";
 import { attentionOrder } from "@shared/attention";
 import { HookBanner } from "./HookBanner";
@@ -20,10 +21,19 @@ interface Props {
   readonly onNewSession: (repo: Repo) => void;
   readonly onSelect: (session: Session) => void;
   readonly onToggleVisible: (session: Session) => void;
+  readonly onEnd: (session: Session) => void;
+  readonly onRemove: (session: Session) => void;
 }
 
 /** Repos and their sessions: status dot, name, agent, branch, eye toggle (SPEC §3). */
-export function Sidebar({ state, statuses, loaded, notice, pageOf, onAddRepo, onNewSession, onSelect, onToggleVisible }: Props) {
+export function Sidebar({ state, statuses, loaded, notice, pageOf, onAddRepo, onNewSession, onSelect, onToggleVisible, onEnd, onRemove }: Props) {
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  useEffect(() => {
+    if (!menuFor) return;
+    const close = () => setMenuFor(null);
+    window.addEventListener("mousedown", close);
+    return () => window.removeEventListener("mousedown", close);
+  }, [menuFor]);
   const statusOf = (s: Session): AgentStatus => statuses[s.id] ?? "unknown";
   const sessions = attentionOrder(state.sessions, statusOf);
   const needsHook = state.sessions.some((s) => s.agent === "claude");
@@ -69,6 +79,22 @@ export function Sidebar({ state, statuses, loaded, notice, pageOf, onAddRepo, on
                   )}
                   {AGENT_LABELS[s.agent]}
                 </span>
+                <span className="session-controls">
+                <button
+                  type="button"
+                  className="row-menu-button"
+                  title="End or remove…"
+                  aria-haspopup="menu"
+                  aria-expanded={menuFor === s.id}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setMenuFor((m) => (m === s.id ? null : s.id));
+                  }}
+                  data-testid="row-menu"
+                >
+                  ⋯
+                </button>
                 <button
                   type="button"
                   className={`eye${s.visible ? " eye-on" : ""}`}
@@ -82,6 +108,33 @@ export function Sidebar({ state, statuses, loaded, notice, pageOf, onAddRepo, on
                 >
                   {s.visible ? "◉" : "○"}
                 </button>
+                </span>
+                {menuFor === s.id && (
+                  <div className="row-menu" role="menu" data-testid="row-menu-popup" onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuFor(null);
+                        onEnd(s);
+                      }}
+                      data-testid="menu-end"
+                    >
+                      End session…
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuFor(null);
+                        onRemove(s);
+                      }}
+                      data-testid="menu-remove"
+                    >
+                      Remove session…
+                    </button>
+                  </div>
+                )}
                 <span className="session-branch" title={s.worktreePath}>
                   {s.branch}
                 </span>

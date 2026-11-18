@@ -6,8 +6,8 @@ import { lstat, open, readlink, realpath } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import type { DiffSummary, FileDiff, Result, Session } from "@shared/types";
-import { chooseBase, isRelevantChange, looksBinary, mergeFileLists, parseNameStatusZ, parseUntrackedZ } from "./core/diff";
-import { git, GIT_BIN, listWorktrees } from "./git";
+import { isRelevantChange, looksBinary, mergeFileLists, parseNameStatusZ, parseUntrackedZ } from "./core/diff";
+import { baseBranchFor, git, GIT_BIN } from "./git";
 import { gitEnv } from "./core/tmux";
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
@@ -212,18 +212,8 @@ export class DiffService {
     return summary;
   }
 
-  private async baseFor(session: Session): Promise<string | null> {
-    const root = session.worktreePath;
-    const remoteHead = await git(root, ["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"]).then(
-      (s) => s.trim() || null,
-      () => null,
-    );
-    const branches = (await git(root, ["for-each-ref", "--format=%(refname:short)", "refs/heads"]).catch(() => ""))
-      .split("\n")
-      .map((b) => b.trim())
-      .filter(Boolean);
-    const main = (await listWorktrees(session.repoPath).catch(() => []))[0]?.branch ?? null;
-    return chooseBase(remoteHead, branches, main);
+  private baseFor(session: Session): Promise<string | null> {
+    return baseBranchFor(session.worktreePath, session.repoPath);
   }
 
   private stop(sessionId: string, w: Watch): void {

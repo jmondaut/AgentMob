@@ -100,6 +100,15 @@ export function captureHistoryArgs(socket: string, sessionName: string): string[
   return ["-L", socket, "capture-pane", "-p", "-e", "-J", "-S", "-", "-E", "-1", "-t", `=${sessionName}:`];
 }
 
+/** Whole history + screen as plain text (saved before a session ends). */
+export function captureAllArgs(socket: string, sessionName: string): string[] {
+  return ["-L", socket, "capture-pane", "-p", "-J", "-S", "-", "-E", "-", "-t", `=${sessionName}:`];
+}
+
+export function killSessionArgs(socket: string, sessionName: string): string[] {
+  return ["-L", socket, "kill-session", "-t", `=${sessionName}`];
+}
+
 export function hasSessionArgs(socket: string, sessionName: string): string[] {
   return ["-L", socket, "has-session", "-t", `=${sessionName}`];
 }

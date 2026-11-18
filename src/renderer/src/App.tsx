@@ -4,6 +4,7 @@ import { gridPlacement, indexForPage, openSessions, pageCount, pageOfIndex } fro
 import { DRAG_MIME } from "./drag";
 import { NewSessionDialog } from "./NewSessionDialog";
 import { PageBar } from "./PageBar";
+import { RemoveSessionDialog, type RemoveMode } from "./RemoveSessionDialog";
 import { Sidebar } from "./Sidebar";
 import { Tile } from "./Tile";
 import { useAppState } from "./useAppState";
@@ -28,6 +29,7 @@ export function App() {
   const [page, setPage] = useState(0);
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropOver, setDropOver] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<{ session: Session; mode: RemoveMode } | null>(null);
 
   const perPage = state.layout.perPage;
   const open = openSessions(state.sessions, state.layout);
@@ -146,7 +148,7 @@ export function App() {
   return (
     // Previews are native layers above the DOM: hide them under dialogs and while
     // dragging, so drop targets get the mouse.
-    <OverlayContext.Provider value={dialogRepo !== null || dragId !== null}>
+    <OverlayContext.Provider value={dialogRepo !== null || removing !== null || dragId !== null}>
     <div className="app" data-testid="app-root">
       <Sidebar
         state={state}
@@ -158,6 +160,8 @@ export function App() {
         onNewSession={setDialogRepo}
         onSelect={select}
         onToggleVisible={(s) => void setVisible(s, !s.visible)}
+        onEnd={(s) => setRemoving({ session: s, mode: "end" })}
+        onRemove={(s) => setRemoving({ session: s, mode: "remove" })}
       />
 
       <main
@@ -226,6 +230,7 @@ export function App() {
         </span>
       </footer>
 
+      {removing && <RemoveSessionDialog session={removing.session} mode={removing.mode} onClose={() => setRemoving(null)} />}
       {dialogRepo && <NewSessionDialog repo={dialogRepo} sessions={state.sessions} onClose={() => setDialogRepo(null)} />}
     </div>
     </OverlayContext.Provider>

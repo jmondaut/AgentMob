@@ -2,6 +2,7 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import type { Worktree } from "@shared/types";
+import { chooseBase } from "./core/diff";
 import { parseWorktreePorcelain } from "./core/worktrees";
 import { gitEnv } from "./core/tmux";
 import { findExecutable, searchDirs } from "./which";
@@ -32,6 +33,20 @@ export async function mainWorktreeOf(dir: string): Promise<string> {
   const first = (await listWorktrees(dir))[0];
   if (!first || first.bare) throw new GitError("bare repositories aren't supported — add one of its worktrees' repos instead");
   return first.path;
+}
+
+/** Base branch of a worktree for diffs and merge checks (SPEC §6 Diff). */
+export async function baseBranchFor(worktreePath: string, repoPath: string): Promise<string | null> {
+  const remoteHead = await git(worktreePath, ["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"]).then(
+    (s) => s.trim() || null,
+    () => null,
+  );
+  const branches = (await git(worktreePath, ["for-each-ref", "--format=%(refname:short)", "refs/heads"]).catch(() => ""))
+    .split("\n")
+    .map((b) => b.trim())
+    .filter(Boolean);
+  const main = (await listWorktrees(repoPath).catch(() => []))[0]?.branch ?? null;
+  return chooseBase(remoteHead, branches, main);
 }
 
 export async function branchExists(repoPath: string, branch: string): Promise<boolean> {

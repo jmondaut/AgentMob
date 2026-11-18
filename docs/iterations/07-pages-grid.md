@@ -41,7 +41,6 @@ Asked by the user after iteration 6; run autonomously, decisions listed for revi
 - Page keys: ⌘⇧] next, ⌘⇧[ previous (browser-tab keys; terminals never see ⌘).
 - Clicking a sidebar row of a session on another page switches to that page.
 - Changing pages leaves focus mode.
-
 - Narrow tiles (3 in a row): the header wraps its buttons onto a second line so
   the title stays readable.
 - Tiles are ordered by when they were opened (no longer by slot number).

@@ -135,6 +135,57 @@ export interface HookInstallStatus {
   readonly settingsPath: string;
 }
 
+/** What removing a session would affect (SPEC §5), computed by main from git. */
+export interface RemovalCheck {
+  readonly sessionId: string;
+  readonly worktreePath: string;
+  /** Checked-out branch, null when detached. */
+  readonly branch: string | null;
+  /** The repository's own folder (main worktree): can be ended, never removed. */
+  readonly isMain: boolean;
+  readonly locked: boolean;
+  /** Found in `git worktree list` (false: never remove it). */
+  readonly listed: boolean;
+  readonly changed: readonly string[];
+  readonly changedCount: number;
+  readonly untracked: readonly string[];
+  readonly untrackedCount: number;
+  /** Ignored files/folders `git worktree remove` would delete (folders collapsed). */
+  readonly ignored: readonly string[];
+  readonly ignoredCount: number;
+  /** Base branch and how many commits of HEAD aren't on it (null: unknown). */
+  readonly base: string | null;
+  readonly notOnBase: number | null;
+  /** Upstream branch and how many commits aren't pushed to it (null: no upstream). */
+  readonly upstream: string | null;
+  readonly notPushed: number | null;
+}
+
+export interface RemoveRequest {
+  readonly sessionId: string;
+  readonly removeWorktree: boolean;
+  /** Stash uncommitted + untracked changes first (required when removing a dirty worktree). */
+  readonly stash: boolean;
+  /** The user confirmed the listed ignored files may be deleted. */
+  readonly ignoredAcknowledged: boolean;
+  /** How many ignored items the dialog showed: more at removal time → refused. */
+  readonly ignoredSeen: number;
+  /** `git branch -d` (git refuses unmerged branches). */
+  readonly deleteBranch: boolean;
+  /** Clear the preview's cookies and storage. */
+  readonly clearPreview: boolean;
+  /** Save both panes' terminal history to a file first. */
+  readonly saveHistory: boolean;
+}
+
+export interface RemoveOutcome {
+  /** One line per thing done or kept, in order. */
+  readonly done: readonly string[];
+  /** Set when a step failed: what's left as it was. */
+  readonly problem: string | null;
+  readonly historyFile: string | null;
+}
+
 /** The API the preload script exposes as `window.agentmob`. Small and typed on purpose. */
 export interface AgentmobApi {
   readonly platform: string;
@@ -154,6 +205,11 @@ export interface AgentmobApi {
   readonly sessions: {
     create(req: CreateSessionRequest): Promise<Result<Session>>;
     setVisible(sessionId: string, visible: boolean): Promise<Result<null>>;
+    /** Stops the session's agent and shell (tmux) and hides it; files untouched. */
+    end(sessionId: string, saveHistory: boolean): Promise<Result<RemoveOutcome>>;
+    /** What removing would affect: changes, ignored files, unmerged/unpushed commits. */
+    removalCheck(sessionId: string): Promise<Result<RemovalCheck>>;
+    remove(req: RemoveRequest): Promise<Result<RemoveOutcome>>;
     /** Moves an open session to `toIndex` in the page order (clamped). */
     move(sessionId: string, toIndex: number): Promise<Result<null>>;
     /** Types the agent's launch command into the session's agent pane. */

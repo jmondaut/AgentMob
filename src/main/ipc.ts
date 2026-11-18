@@ -4,12 +4,13 @@ import { dialog, ipcMain, type BrowserWindow, type IpcMainEvent, type IpcMainInv
 import { IPC } from "@shared/ipc";
 import type { Result } from "@shared/types";
 import { isAppUrl } from "./core/navigation";
-import { parseBounds, isAbsolutePath, isSessionId, isTermId, isTermSize, parseCreateSession, parseTerminalOpen, isPerPage, isOrderIndex } from "./core/validate";
+import { parseBounds, isAbsolutePath, isSessionId, isTermId, isTermSize, parseCreateSession, parseTerminalOpen, isPerPage, isOrderIndex, parseRemoveRequest } from "./core/validate";
 import { isLaunchableAgent } from "./core/presets";
 import type { DiffService } from "./diffService";
 import type { PreviewManager } from "./previewManager";
 import type { HookInstaller } from "./hookInstaller";
 import { isSafeRelativePath } from "./core/diff";
+import type { Removal } from "./removal";
 import type { Sessions } from "./sessions";
 import type { StatusTracker } from "./statusTracker";
 import type { Terminals } from "./terminals";
@@ -23,12 +24,13 @@ interface Deps {
   readonly hooks: HookInstaller;
   readonly diff: DiffService;
   readonly preview: PreviewManager;
+  readonly removal: Removal;
 }
 
 const fail = <T>(error: string): Result<T> => ({ ok: false, error });
 
 export function registerIpc(deps: Deps): void {
-  const { sessions, terminals, status, hooks, diff, preview } = deps;
+  const { sessions, terminals, status, hooks, diff, preview, removal } = deps;
 
   const trusted = (e: IpcMainEvent | IpcMainInvokeEvent): boolean => {
     const win = deps.getWindow();
@@ -78,6 +80,17 @@ export function registerIpc(deps: Deps): void {
   handle(IPC.sessionsMove, (_e, id, toIndex) =>
     isSessionId(id) && isOrderIndex(toIndex) ? sessions.move(id, toIndex) : fail("bad request"),
   );
+
+  handle(IPC.sessionsEnd, (_e, id, saveHistory) =>
+    isSessionId(id) && typeof saveHistory === "boolean" ? removal.end(id, saveHistory) : fail("bad request"),
+  );
+
+  handle(IPC.sessionsRemovalCheck, (_e, id) => (isSessionId(id) ? removal.check(id) : fail("bad request")));
+
+  handle(IPC.sessionsRemove, (_e, req) => {
+    const parsed = parseRemoveRequest(req);
+    return parsed.ok ? removal.remove(parsed.value) : parsed;
+  });
 
   handle(IPC.layoutSetPerPage, (_e, perPage) => (isPerPage(perPage) ? sessions.setPerPage(perPage) : fail("bad request")));
 

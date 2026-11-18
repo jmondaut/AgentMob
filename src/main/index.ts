@@ -10,6 +10,7 @@ import { DiffService } from "./diffService";
 import { defaultClaudeSettingsPath, HookInstaller } from "./hookInstaller";
 import { IPC } from "@shared/ipc";
 import { registerIpc } from "./ipc";
+import { Removal } from "./removal";
 import { Sessions } from "./sessions";
 import { StatusServer } from "./statusServer";
 import { StatusTracker } from "./statusTracker";
@@ -151,7 +152,8 @@ void app.whenReady().then(async () => {
     },
     externalOpenLog,
   );
-  registerIpc({ getWindow: () => mainWindow, rendererEntryUrl, sessions, terminals, status: tracker, hooks, diff, preview: previews });
+  const removal = new Removal(sessions, tmux, previews, userData);
+  registerIpc({ getWindow: () => mainWindow, rendererEntryUrl, sessions, terminals, status: tracker, hooks, diff, preview: previews, removal });
   tracker.start();
   void sessions.sync();
   const timer = setInterval(() => void sessions.sync(), refreshMs);
