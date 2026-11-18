@@ -1,15 +1,30 @@
 // Preview pane (SPEC §6): one WebContentsView per visible session, owned by main.
 // Each view: sandboxed, no preload, its own partition `persist:agentmob-<id>`, web
 // URLs only, permissions denied by default. Views are dropped for hidden sessions.
+// Pop-ups (SPEC §6): at most one per session, created through
+// setWindowOpenHandler + createWindow so `window.opener` and the partition are kept,
+// shown as a second panel under the page; a new one replaces the open one.
 import { execFile } from "node:child_process";
 import { appendFileSync } from "node:fs";
-import { session as electronSession, shell, WebContentsView, type BrowserWindow, type WebContents } from "electron";
-import type { PreviewBounds, PreviewState, Result } from "@shared/types";
+import {
+  session as electronSession,
+  shell,
+  WebContentsView,
+  type BrowserWindow,
+  type BrowserWindowConstructorOptions,
+  type WebContents,
+} from "electron";
+import type { PreviewBounds, PreviewState, PreviewTarget, Result } from "@shared/types";
+import { decidePopup, popupWebPreferences } from "./core/popups";
 import { isWebUrl, normalizeUrl, PREVIEW_ALLOWED_PERMISSIONS } from "./core/url";
 
-interface Preview {
+interface Shown {
   readonly view: WebContentsView;
   shown: boolean;
+}
+
+interface Preview extends Shown {
+  popup: Shown | null;
 }
 
 export function partitionFor(sessionId: string): string {
@@ -18,9 +33,11 @@ export function partitionFor(sessionId: string): string {
 
 export class PreviewManager {
   private readonly previews = new Map<string, Preview>();
-  /** webContents ids of preview views (the global navigation guard asks). */
+  /** webContents ids of preview pages and pop-ups (the global navigation guard asks). */
   private readonly ids = new Set<number>();
   private readonly hardened = new Set<string>();
+  private popupSerial = 0;
+  private readonly serials = new Map<string, number>();
 
   constructor(
     private readonly getWindow: () => BrowserWindow | null,
@@ -44,41 +61,45 @@ export class PreviewManager {
     return { ok: true, value: url };
   }
 
-  show(sessionId: string, bounds: PreviewBounds): void {
-    const p = this.previews.get(sessionId);
+  show(sessionId: string, bounds: PreviewBounds, target: PreviewTarget): void {
+    const s = this.target(sessionId, target);
     const win = this.getWindow();
-    if (!p || !win) return;
-    const [w, h] = win.getContentSize();
-    const x = clamp(bounds.x, 0, w ?? 0);
-    const y = clamp(bounds.y, 0, h ?? 0);
-    p.view.setBounds({
-      x,
-      y,
-      width: clamp(bounds.width, 0, (w ?? 0) - x),
-      height: clamp(bounds.height, 0, (h ?? 0) - y),
-    });
-    if (!p.shown) {
-      p.view.setVisible(true);
-      p.shown = true;
+    if (!s || !win || win.isDestroyed()) return;
+    const [w = 0, h = 0] = win.getContentSize();
+    const x = clamp(bounds.x, 0, w);
+    const y = clamp(bounds.y, 0, h);
+    s.view.setBounds({ x, y, width: clamp(bounds.width, 0, w - x), height: clamp(bounds.height, 0, h - y) });
+    if (!s.shown) {
+      s.view.setVisible(true);
+      s.shown = true;
     }
   }
 
-  hide(sessionId: string): void {
-    const p = this.previews.get(sessionId);
-    if (!p || !p.shown) return;
-    p.view.setVisible(false);
-    p.shown = false;
+  hide(sessionId: string, target: PreviewTarget): void {
+    const s = this.target(sessionId, target);
+    if (!s || !s.shown) return;
+    s.view.setVisible(false);
+    s.shown = false;
   }
 
-  /** Drops the view: hidden sessions don't keep a live web page (SPEC §6). */
+  /** Drops the page and its pop-up: hidden sessions keep no live web page (SPEC §6). */
   close(sessionId: string): void {
     const p = this.previews.get(sessionId);
     if (!p) return;
+    this.closePopup(sessionId);
     this.previews.delete(sessionId);
-    this.ids.delete(p.view.webContents.id);
+    this.detach(p.view);
+  }
+
+  /** Like the pop-up calling window.close(): its panel collapses. */
+  closePopup(sessionId: string): void {
+    const popup = this.previews.get(sessionId)?.popup;
+    if (!popup) return;
+    // Off screen right away (a replacing pop-up must not overlap it), then close.
+    popup.view.setVisible(false);
     const win = this.getWindow();
-    if (win && !win.isDestroyed()) win.contentView.removeChildView(p.view);
-    if (!p.view.webContents.isDestroyed()) p.view.webContents.close();
+    if (win && !win.isDestroyed()) win.contentView.removeChildView(popup.view);
+    if (!popup.view.webContents.isDestroyed()) popup.view.webContents.close();
   }
 
   closeAll(): void {
@@ -124,6 +145,12 @@ export class PreviewManager {
     return { ok: true, value: null };
   }
 
+  private target(sessionId: string, target: PreviewTarget): Shown | null {
+    const p = this.previews.get(sessionId);
+    if (!p) return null;
+    return target === "page" ? p : p.popup;
+  }
+
   private ensure(sessionId: string): Preview | null {
     const existing = this.previews.get(sessionId);
     if (existing) return existing;
@@ -148,26 +175,113 @@ export class PreviewManager {
     view.setBackgroundColor("#ffffff");
     view.setVisible(false);
     win.contentView.addChildView(view);
-    const p: Preview = { view, shown: false };
+    const p: Preview = { view, shown: false, popup: null };
     this.previews.set(sessionId, p);
 
     const wc = view.webContents;
-    // Pop-ups arrive in iteration 6; until then a preview can't open windows.
-    wc.setWindowOpenHandler(() => ({ action: "deny" }));
-    const push = () => {
-      if (wc.isDestroyed()) return;
-      this.pushState(sessionId, {
-        url: wc.getURL().slice(0, 8192),
-        title: wc.getTitle().slice(0, 500),
-        canGoBack: wc.navigationHistory.canGoBack(),
-        canGoForward: wc.navigationHistory.canGoForward(),
-        loading: wc.isLoading(),
-      });
+    this.noFullscreen(wc);
+    wc.setWindowOpenHandler(({ url }) => this.openPopup(sessionId, url, false));
+    this.watchState(sessionId, wc);
+    return p;
+  }
+
+  /** setWindowOpenHandler for a session's page (and, denied, for its pop-up). */
+  private openPopup(sessionId: string, url: string, fromPopup: boolean) {
+    const decision = decidePopup(url, fromPopup);
+    if (decision.action === "deny") return { action: "deny" as const };
+    const webPreferences = popupWebPreferences(partitionFor(sessionId));
+    return {
+      action: "allow" as const,
+      overrideBrowserWindowOptions: { show: false, webPreferences },
+      // Electron creates the pop-up's WebContents (keeping window.opener and the
+      // opener's partition); we host it in a view instead of a BrowserWindow.
+      createWindow: (options: BrowserWindowConstructorOptions & { webContents?: WebContents }) =>
+        this.createPopup(sessionId, options),
     };
+  }
+
+  private createPopup(sessionId: string, options: BrowserWindowConstructorOptions & { webContents?: WebContents }): WebContents {
+    const p = this.previews.get(sessionId);
+    const win = this.getWindow();
+    // Max one per session: a new pop-up replaces the open one (SPEC §6).
+    if (p?.popup) this.closePopup(sessionId);
+
+    // Electron already created `options.webContents` with
+    // overrideBrowserWindowOptions.webPreferences (popupWebPreferences) merged over
+    // the opener's — both secure; the e2e checks the pop-up is sandboxed with no API.
+    // webPreferences here only matter if no webContents was supplied.
+    const view = new WebContentsView({
+      ...(options.webContents ? { webContents: options.webContents } : {}),
+      webPreferences: { ...options.webPreferences, ...popupWebPreferences(partitionFor(sessionId)) },
+    });
+    const wc = view.webContents;
+    const wcId = wc.id;
+    this.ids.add(wcId); // before it loads anything: the preview navigation policy applies
+    wc.once("destroyed", () => this.ids.delete(wcId));
+    this.noFullscreen(wc);
+    view.setBackgroundColor("#ffffff");
+    view.setVisible(false);
+    wc.setWindowOpenHandler(({ url }) => this.openPopup(sessionId, url, true));
+
+    if (!p || !win || win.isDestroyed()) {
+      // Opener gone meanwhile: nothing to show it in.
+      setImmediate(() => wc.close());
+      return wc;
+    }
+    win.contentView.addChildView(view);
+    const shown: Shown = { view, shown: false };
+    p.popup = shown;
+    this.serials.set(sessionId, ++this.popupSerial);
+
+    wc.once("destroyed", () => {
+      if (p.popup === shown) p.popup = null;
+      const w = this.getWindow();
+      if (w && !w.isDestroyed()) w.contentView.removeChildView(view);
+      this.emit(sessionId); // panel collapses (SPEC §6)
+    });
+    for (const ev of ["did-navigate", "did-navigate-in-page", "page-title-updated"] as const) {
+      wc.on(ev as "did-navigate", () => this.emit(sessionId));
+    }
+    this.emit(sessionId);
+    return wc;
+  }
+
+  /** HTML fullscreen would take over the AgentMob window: leave it immediately. */
+  private noFullscreen(wc: WebContents): void {
+    wc.on("enter-html-full-screen", () => {
+      void wc.executeJavaScript("document.exitFullscreen && document.exitFullscreen().catch(() => {})").catch(() => undefined);
+      const win = this.getWindow();
+      if (win && !win.isDestroyed() && win.isFullScreen()) win.setFullScreen(false);
+    });
+  }
+
+  private watchState(sessionId: string, wc: WebContents): void {
+    const push = () => this.emit(sessionId);
     for (const ev of ["did-navigate", "did-navigate-in-page", "did-start-loading", "did-stop-loading", "page-title-updated", "did-fail-load"] as const) {
       wc.on(ev as "did-stop-loading", push);
     }
-    return p;
+  }
+
+  private emit(sessionId: string): void {
+    const p = this.previews.get(sessionId);
+    if (!p || p.view.webContents.isDestroyed()) return;
+    const wc = p.view.webContents;
+    const popupWc = p.popup && !p.popup.view.webContents.isDestroyed() ? p.popup.view.webContents : null;
+    this.pushState(sessionId, {
+      url: wc.getURL().slice(0, 8192),
+      title: wc.getTitle().slice(0, 500),
+      canGoBack: wc.navigationHistory.canGoBack(),
+      canGoForward: wc.navigationHistory.canGoForward(),
+      loading: wc.isLoading(),
+      popup: popupWc ? { url: popupWc.getURL().slice(0, 8192), serial: this.serials.get(sessionId) ?? 0 } : null,
+    });
+  }
+
+  private detach(view: WebContentsView): void {
+    this.ids.delete(view.webContents.id);
+    const win = this.getWindow();
+    if (win && !win.isDestroyed()) win.contentView.removeChildView(view);
+    if (!view.webContents.isDestroyed()) view.webContents.close();
   }
 
   /** Once per partition: deny permissions (camera, mic, notifications, geolocation…). */

@@ -53,5 +53,8 @@ export function isPreviewSubframeAllowed(url: string): boolean {
   return isPreviewNavigationAllowed(url) || /^(about:srcdoc|blob:https?:|data:)/i.test(url);
 }
 
-/** Chromium permissions a previewed web app may use without asking. */
-export const PREVIEW_ALLOWED_PERMISSIONS: ReadonlySet<string> = new Set(["clipboard-sanitized-write", "fullscreen"]);
+/**
+ * Chromium permissions a previewed web app may use without asking. Not fullscreen:
+ * HTML fullscreen in a view can take over the whole AgentMob window (spoofing).
+ */
+export const PREVIEW_ALLOWED_PERMISSIONS: ReadonlySet<string> = new Set(["clipboard-sanitized-write"]);

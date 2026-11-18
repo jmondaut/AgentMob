@@ -1,8 +1,11 @@
 import { useContext, useEffect, useRef } from "react";
+import type { PreviewTarget } from "@shared/types";
 import { OverlayContext } from "./overlay";
 
 interface Props {
   readonly sessionId: string;
+  /** The page, or the session's pop-up panel. */
+  readonly target: PreviewTarget;
   /** Preview tab selected and the tile on screen. */
   readonly active: boolean;
   /** The view has a page to show. */
@@ -14,7 +17,7 @@ interface Props {
  * this keeps its bounds in sync and hides it when the tab, a dialog or the tile
  * says so. Unmounting (tile hidden) drops the view (SPEC §6).
  */
-export function PreviewSurface({ sessionId, active, hasPage }: Props) {
+export function PreviewSurface({ sessionId, target, active, hasPage }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const overlay = useContext(OverlayContext);
   const show = active && hasPage && !overlay;
@@ -23,7 +26,7 @@ export function PreviewSurface({ sessionId, active, hasPage }: Props) {
     const api = window.agentmob.preview;
     const node = el.current;
     if (!show || !node) {
-      api.hide(sessionId);
+      api.hide(sessionId, target);
       return;
     }
     let last = "";
@@ -31,13 +34,13 @@ export function PreviewSurface({ sessionId, active, hasPage }: Props) {
       const r = node.getBoundingClientRect();
       // Hidden ancestor (maximised sibling, collapsed pane): nothing to show.
       if (r.width < 2 || r.height < 2) {
-        if (last !== "hidden") api.hide(sessionId);
+        if (last !== "hidden") api.hide(sessionId, target);
         last = "hidden";
         return;
       }
       const b = { x: r.left, y: r.top, width: r.width, height: r.height };
       const key = `${b.x},${b.y},${b.width},${b.height}`;
-      if (key !== last) api.show(sessionId, b);
+      if (key !== last) api.show(sessionId, b, target);
       last = key;
     };
     sync();
@@ -51,12 +54,16 @@ export function PreviewSurface({ sessionId, active, hasPage }: Props) {
       ro.disconnect();
       window.clearInterval(timer);
       window.removeEventListener("resize", sync);
-      api.hide(sessionId);
+      api.hide(sessionId, target);
     };
-  }, [sessionId, show]);
+  }, [sessionId, target, show]);
 
-  // Leaving the DOM = tile hidden or session gone: drop the view.
-  useEffect(() => () => window.agentmob.preview.close(sessionId), [sessionId]);
+  // The page surface leaving the DOM = tile hidden or session gone: drop the views
+  // (page and pop-up). A pop-up panel unmounting only means the pop-up closed.
+  useEffect(() => {
+    if (target !== "page") return;
+    return () => window.agentmob.preview.close(sessionId);
+  }, [sessionId, target]);
 
-  return <div className="preview-surface" ref={el} data-testid="preview-surface" data-shown={show} />;
+  return <div className="preview-surface" ref={el} data-testid={`preview-surface-${target}`} data-shown={show} />;
 }

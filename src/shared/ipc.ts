@@ -20,6 +20,7 @@ export const IPC = {
   previewShow: "preview:show",
   previewHide: "preview:hide",
   previewClose: "preview:close",
+  previewClosePopup: "preview:close-popup",
   previewBack: "preview:back",
   previewForward: "preview:forward",
   previewReload: "preview:reload",

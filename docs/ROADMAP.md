@@ -68,7 +68,7 @@ heuristic path in e2e; unit tests cover the heuristic edge cases.
 **Done when:** clicking a `http://localhost:<PORT>` link printed in the shell opens
 it in that tile; two sessions keep separate cookies (e2e with a tiny local server).
 
-## Iteration 6 — Pop-ups  · status: todo
+## Iteration 6 — Pop-ups  · status: done
 - `setWindowOpenHandler` + `createWindow` → pop-up as second panel under the main
   page, same partition, `window.opener` kept; max one, new replaces old; auto-collapse
   on `window.close()`.

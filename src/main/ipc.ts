@@ -124,12 +124,16 @@ export function registerIpc(deps: Deps): void {
   handle(IPC.previewNavigate, (_e, id, input) =>
     known(id) && typeof input === "string" && input.length <= 8192 ? preview.navigate(id, input) : fail("bad request"),
   );
-  on(IPC.previewShow, (_e, id, raw) => {
+  const isTarget = (t: unknown): t is "page" | "popup" => t === "page" || t === "popup";
+  on(IPC.previewShow, (_e, id, raw, target) => {
     const b = parseBounds(raw);
-    if (known(id) && b) preview.show(id, b);
+    if (known(id) && b && isTarget(target)) preview.show(id, b, target);
   });
-  on(IPC.previewHide, (_e, id) => {
-    if (isSessionId(id)) preview.hide(id);
+  on(IPC.previewHide, (_e, id, target) => {
+    if (isSessionId(id) && isTarget(target)) preview.hide(id, target);
+  });
+  on(IPC.previewClosePopup, (_e, id) => {
+    if (known(id)) preview.closePopup(id);
   });
   on(IPC.previewClose, (_e, id) => {
     if (isSessionId(id)) preview.close(id);

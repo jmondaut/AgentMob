@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { DiffView } from "./DiffView";
 import { PreviewSurface } from "./PreviewSurface";
+import { Split } from "./Split";
 import { usePreviewState } from "./usePreviewState";
 
 type Tab = "diff" | "preview";
@@ -112,19 +113,71 @@ export function PreviewPane({ sessionId, port, link }: Props) {
               {error}
             </div>
           )}
-          <div className="browser-page">
-            {!hasPage && (
-              <div className="preview-empty">
-                Type a URL above, or click a link in a terminal.
-                <br />
-                <button type="button" className="link-button" onClick={() => void go(`localhost:${port}`)} data-testid="open-port">
-                  Open localhost:{port}
-                </button>
+          {(() => {
+            const page = (
+              <div className="browser-page">
+                {!hasPage && (
+                  <div className="preview-empty">
+                    Type a URL above, or click a link in a terminal.
+                    <br />
+                    <button type="button" className="link-button" onClick={() => void go(`localhost:${port}`)} data-testid="open-port">
+                      Open localhost:{port}
+                    </button>
+                  </div>
+                )}
+                <PreviewSurface sessionId={sessionId} target="page" active={tab === "preview"} hasPage={hasPage} />
               </div>
-            )}
-            <PreviewSurface sessionId={sessionId} active={tab === "preview"} hasPage={hasPage} />
-          </div>
+            );
+            const popup = state?.popup ?? null;
+            // SPEC §6: the pop-up is a second panel under the page, with a divider.
+            // The Split is always rendered (second panel collapsed when there's no
+            // pop-up) so the page never remounts — remounting would drop its view.
+            return (
+              <Split
+                direction="column"
+                storageKey={`agentmob:split:${sessionId}:popup`}
+                defaultRatio={0.5}
+                collapseSecond={!popup}
+                testId="split-popup"
+                first={page}
+                second={popup ? <PopupPanel sessionId={sessionId} url={popup.url} serial={popup.serial} active={tab === "preview"} /> : <div />}
+              />
+            );
+          })()}
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** The pop-up's panel: read-only URL + close; flashes when a pop-up replaces another. */
+function PopupPanel({ sessionId, url, serial, active }: { sessionId: string; url: string; serial: number; active: boolean }) {
+  const [flash, setFlash] = useState(false);
+  const [seen, setSeen] = useState(serial);
+  if (serial !== seen) {
+    // A new pop-up arrived (render-time state update, no effect needed).
+    setSeen(serial);
+    setFlash(true);
+  }
+  useEffect(() => {
+    if (!flash) return;
+    const t = window.setTimeout(() => setFlash(false), 1200);
+    return () => window.clearTimeout(t);
+  }, [flash]);
+
+  return (
+    <div className={`popup-panel${flash ? " popup-flash" : ""}`} data-testid="popup-panel" data-serial={serial}>
+      <div className="popup-header">
+        <span className="popup-label">Pop-up</span>
+        <span className="popup-url" title={url} data-testid="popup-url">
+          {url || "about:blank"}
+        </span>
+        <button type="button" className="chip" onClick={() => window.agentmob.preview.closePopup(sessionId)} title="Close the pop-up" data-testid="popup-close">
+          ✕
+        </button>
+      </div>
+      <div className="browser-page">
+        <PreviewSurface sessionId={sessionId} target="popup" active={active} hasPage />
       </div>
     </div>
   );

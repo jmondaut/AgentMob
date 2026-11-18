@@ -108,7 +108,18 @@ export interface PreviewState {
   readonly canGoBack: boolean;
   readonly canGoForward: boolean;
   readonly loading: boolean;
+  /** The session's pop-up (SPEC §6: at most one), shown under the main page. */
+  readonly popup: PopupState | null;
 }
+
+export interface PopupState {
+  readonly url: string;
+  /** Increments each time a new pop-up opens (replacing one flashes the panel). */
+  readonly serial: number;
+}
+
+/** Which of a session's views a call is about. */
+export type PreviewTarget = "page" | "popup";
 
 export interface HookInstallStatus {
   readonly installed: boolean;
@@ -157,11 +168,13 @@ export interface AgentmobApi {
   readonly preview: {
     /** Loads what the user typed (normalised: `localhost:3200` → http://…). */
     navigate(sessionId: string, input: string): Promise<Result<string>>;
-    /** Places and shows the session's view (only once it has a page). */
-    show(sessionId: string, bounds: PreviewBounds): void;
+    /** Places and shows the session's page or pop-up view. */
+    show(sessionId: string, bounds: PreviewBounds, target: PreviewTarget): void;
     /** Hides without destroying (tab switch, dialog on top). */
-    hide(sessionId: string): void;
-    /** Drops the view (tile hidden / unmounted). */
+    hide(sessionId: string, target: PreviewTarget): void;
+    /** Closes the session's pop-up (as if it called window.close()). */
+    closePopup(sessionId: string): void;
+    /** Drops the views, page and pop-up (tile hidden / unmounted). */
     close(sessionId: string): void;
     back(sessionId: string): void;
     forward(sessionId: string): void;

@@ -52,9 +52,10 @@ const api: AgentmobApi = {
   }),
   preview: Object.freeze({
     navigate: (sessionId, input) => ipcRenderer.invoke(IPC.previewNavigate, sessionId, input),
-    show: (sessionId, bounds) => ipcRenderer.send(IPC.previewShow, sessionId, bounds),
-    hide: (sessionId) => ipcRenderer.send(IPC.previewHide, sessionId),
+    show: (sessionId, bounds, target) => ipcRenderer.send(IPC.previewShow, sessionId, bounds, target),
+    hide: (sessionId, target) => ipcRenderer.send(IPC.previewHide, sessionId, target),
     close: (sessionId) => ipcRenderer.send(IPC.previewClose, sessionId),
+    closePopup: (sessionId) => ipcRenderer.send(IPC.previewClosePopup, sessionId),
     back: (sessionId) => ipcRenderer.send(IPC.previewBack, sessionId),
     forward: (sessionId) => ipcRenderer.send(IPC.previewForward, sessionId),
     reload: (sessionId) => ipcRenderer.send(IPC.previewReload, sessionId),

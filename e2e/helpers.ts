@@ -195,7 +195,10 @@ export async function previewInfo(app: ElectronApplication, sessionId: string): 
 
 /**
  * A tiny local web app for preview tests. `/` shows the cookie and the port;
- * `/set?v=x` sets cookie `who=x`; `/link` has an http link and a file: link.
+ * `/set?v=x` sets cookie `who=x`; `/link` has an http link and a file: link;
+ * `/opener` opens pop-ups and logs their messages + its own load count;
+ * `/popup?msg=x[&stay]` posts `x` (+ its cookie) to its opener, then closes itself
+ * unless `stay` is set.
  */
 export async function startTestServer(): Promise<{ port: number; url: string; close: () => Promise<void> }> {
   const server = createServer((req: IncomingMessage, res: ServerResponse) => {
@@ -203,10 +206,22 @@ export async function startTestServer(): Promise<{ port: number; url: string; cl
     const headers: Record<string, string> = { "content-type": "text/html; charset=utf-8" };
     if (u.pathname === "/set") headers["set-cookie"] = `who=${encodeURIComponent(u.searchParams.get("v") ?? "")}; Path=/`;
     const cookie = req.headers.cookie ?? "";
-    const body =
-      u.pathname === "/link"
-        ? `<a id="web" href="/second">second</a> <a id="file" href="file:///etc/passwd">file</a>`
-        : `<h1>AgentMob test page ${u.pathname}</h1><p id="cookie">cookie=[${cookie}]</p>`;
+    const pages: Record<string, string> = {
+      "/link": `<a id="web" href="/second">second</a> <a id="file" href="file:///etc/passwd">file</a>`,
+      "/opener": `<h1>Opener</h1><p id="loads"></p><p id="got">got:</p>
+        <script>
+          sessionStorage.loads = String(Number(sessionStorage.loads || 0) + 1);
+          document.getElementById("loads").textContent = "loads=" + sessionStorage.loads;
+          window.addEventListener("message", (e) => { document.getElementById("got").textContent += " [" + e.data + "]"; });
+          window.openPopup = (q) => window.open("/popup?" + q, "agentmob-test-popup", "width=420,height=320");
+        </script>`,
+      "/popup": `<h1>Popup ${u.searchParams.get("msg") ?? ""}</h1>
+        <script>
+          if (window.opener) window.opener.postMessage(${JSON.stringify(u.searchParams.get("msg") ?? "")} + " cookie=" + document.cookie, "*");
+          ${u.searchParams.has("stay") ? "" : "setTimeout(() => window.close(), 400);"}
+        </script>`,
+    };
+    const body = pages[u.pathname] ?? `<h1>AgentMob test page ${u.pathname}</h1><p id="cookie">cookie=[${cookie}]</p>`;
     res.writeHead(200, headers).end(`<!doctype html><title>test ${u.pathname}</title><body style="font:16px sans-serif;background:#fff">${body}</body>`);
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
