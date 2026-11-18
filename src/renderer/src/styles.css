@@ -66,6 +66,7 @@ button { font: inherit; color: inherit; }
 .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
 .status-unknown { background: #4a505c; }
 .status-idle { background: #8b949e; }
+.status-stopped { background: transparent; box-shadow: inset 0 0 0 1.5px #5c6370; }
 .status-busy { background: #3fb950; }
 .status-waiting { background: #f0b429; animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 4px rgb(240 180 41 / 0.25); } }
@@ -438,3 +439,5 @@ button { font: inherit; color: inherit; }
 .help-terms dd { margin: 0; color: var(--muted); }
 .help code { font-family: Menlo, monospace; font-size: 11px; color: var(--text); }
 .diff-empty-explained { padding: 16px; max-width: 46ch; line-height: 1.5; text-align: center; }
+.row-menu button:disabled { opacity: 0.5; cursor: default; }
+.row-menu button:disabled:hover { background: none; }

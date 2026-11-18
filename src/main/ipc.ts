@@ -3,7 +3,12 @@
 import { dialog, ipcMain, type BrowserWindow, type IpcMainEvent, type IpcMainInvokeEvent } from "electron";
 import { IPC } from "@shared/ipc";
 import type { Result } from "@shared/types";
+import { readdirSync, realpathSync } from "node:fs";
+import { homedir } from "node:os";
+import { basename } from "node:path";
 import { isAppUrl } from "./core/navigation";
+import { initPrompt, isUnsafeInitRoot } from "./core/repoInit";
+import { repoState } from "./git";
 import { parseBounds, isAbsolutePath, isSessionId, isTermId, isTermSize, parseCreateSession, parseTerminalOpen, isPerPage, isOrderIndex, parseRemoveRequest } from "./core/validate";
 import { isLaunchableAgent } from "./core/presets";
 import type { DiffService } from "./diffService";
@@ -56,12 +61,34 @@ export function registerIpc(deps: Deps): void {
     const win = deps.getWindow();
     if (!win) return null;
     const picked = await dialog.showOpenDialog(win, {
-      title: "Add a git repository",
+      title: "Add a project folder (a git repository, or a folder to turn into one)",
       properties: ["openDirectory", "createDirectory"],
     });
-    const dir = picked.filePaths[0];
-    if (picked.canceled || !dir) return null;
-    return sessions.addRepo(dir);
+    const pickedDir = picked.filePaths[0];
+    if (picked.canceled || !pickedDir) return null;
+    try {
+      const dir = realpathSync(pickedDir);
+      const state = await repoState(dir);
+      if (state === "repo") return sessions.addRepo(dir);
+      if (state === "none" && isUnsafeInitRoot(dir, homedir())) {
+        return fail(`${dir} isn't a git repository, and AgentMob won't turn it into one: pick a project folder.`);
+      }
+      // No repository (or no commit) yet: offer git init + a first commit. The user decides here, in main.
+      const entries = readdirSync(dir).filter((e) => e !== ".git");
+      const prompt = initPrompt(basename(dir), entries, entries.includes(".gitignore"), state === "no-commits");
+      const { response } = await dialog.showMessageBox(win, {
+        type: "question",
+        buttons: prompt.buttons,
+        defaultId: 0,
+        cancelId: prompt.buttons.length - 1,
+        message: prompt.message,
+        detail: prompt.detail,
+      });
+      const choice = prompt.choices[response] ?? "cancel";
+      return choice === "cancel" ? null : sessions.initRepo(dir, choice);
+    } catch (e) {
+      return fail(e instanceof Error ? e.message : String(e));
+    }
   });
 
   handle(IPC.reposWorktrees, (_e, repoPath) =>

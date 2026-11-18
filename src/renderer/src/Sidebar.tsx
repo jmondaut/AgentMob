@@ -9,7 +9,8 @@ const STATUS_LABEL: Record<AgentStatus, string> = {
   busy: "Busy",
   waiting: "Waiting for input",
   idle: "Idle",
-  unknown: "Status unknown",
+  unknown: "Running (status unknown)",
+  stopped: "Stopped — nothing is running",
 };
 
 interface Props {
@@ -114,10 +115,11 @@ interface RowProps extends Props {
 function SessionRow({ session: s, status, page, menuOpen, renaming, onMenu, onRenaming, onSelect, onToggleVisible, onRename, onEnd, onRemove }: RowProps) {
   const name = displayName(s);
   const showBranch = name !== s.branch;
-  const item = (testId: string, label: string, hint: string, run: () => void) => (
+  const item = (testId: string, label: string, hint: string, run: () => void, disabled = false) => (
     <button
       type="button"
       role="menuitem"
+      disabled={disabled}
       onClick={() => {
         onMenu(false);
         run();
@@ -215,7 +217,9 @@ function SessionRow({ session: s, status, page, menuOpen, renaming, onMenu, onRe
       {menuOpen && (
         <div className="row-menu" role="menu" data-testid="row-menu-popup" onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
           {item("menu-rename", "Rename…", `Default: ${defaultName(s)}`, () => onRenaming(true))}
-          {item("menu-end", "Stop agent & shell…", "Ends what runs in it. Folder, files and branch stay.", () => onEnd(s))}
+          {status === "stopped"
+            ? item("menu-end", "Stop agent & shell…", "Already stopped: nothing is running.", () => undefined, true)
+            : item("menu-end", "Stop agent & shell…", "Ends what runs in it. Folder, files and branch stay.", () => onEnd(s))}
           {item("menu-remove", "Delete session…", "Deletes its folder after showing what would be lost.", () => onRemove(s))}
         </div>
       )}

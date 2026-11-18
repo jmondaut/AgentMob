@@ -25,6 +25,26 @@ export async function listWorktrees(repoPath: string): Promise<Worktree[]> {
   return parseWorktreePorcelain(await git(repoPath, ["worktree", "list", "--porcelain"]));
 }
 
+export type RepoState = "repo" | "no-commits" | "none";
+
+/**
+ * Is `dir` in a git repository, one without any commit yet, or not in one? Only git's
+ * own "not a git repository" counts as none: any other failure (dubious ownership, a
+ * broken .git) is thrown, so a real repository is never offered `git init`.
+ */
+export async function repoState(dir: string): Promise<RepoState> {
+  try {
+    await git(dir, ["rev-parse", "--git-dir"]);
+  } catch (e) {
+    if (/not a git repository/i.test(e instanceof Error ? e.message : String(e))) return "none";
+    throw e;
+  }
+  return git(dir, ["rev-parse", "--verify", "--quiet", "HEAD"]).then(
+    () => "repo" as const,
+    () => "no-commits" as const,
+  );
+}
+
 /** The main worktree of whatever repo `dir` belongs to (works from a linked worktree too). */
 export async function mainWorktreeOf(dir: string): Promise<string> {
   if (!existsSync(dir)) throw new GitError(`${dir} doesn't exist`);

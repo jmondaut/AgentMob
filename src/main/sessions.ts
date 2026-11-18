@@ -1,14 +1,16 @@
 // Repos + sessions: the app's model, persisted in Store. All inputs here have
 // already passed core/validate; this layer checks them against the filesystem/git.
-import { existsSync } from "node:fs";
-import { basename, resolve } from "node:path";
+import { existsSync, realpathSync, rmSync, statSync } from "node:fs";
+import { homedir } from "node:os";
+import { basename, join, resolve } from "node:path";
 import type { AppState, BranchInfo, CreateSessionRequest, LaunchableAgent, Repo, Result, Session } from "@shared/types";
 import { presetCommand } from "./core/presets";
 import { isShellCommand } from "./core/tmux";
 import { branchNameError, sessionIdFor, worktreePathFor } from "./core/sessions";
 import { setVisibility, syncSessions, type DiscoveredRepo } from "./core/sync";
 import { MAX_OPEN_SESSIONS, moveInOrder } from "@shared/layout";
-import { addWorktree, branchExists, git, listWorktrees, mainWorktreeOf } from "./git";
+import { addWorktree, branchExists, git, listWorktrees, mainWorktreeOf, repoState } from "./git";
+import { isUnsafeInitRoot } from "./core/repoInit";
 import { MAX_NAME_LENGTH, normalizeName } from "@shared/names";
 import { paneSpec, type PaneOptions } from "./panes";
 import type { Store } from "./store";
@@ -47,6 +49,42 @@ export class Sessions {
 
   get(id: string): Session | undefined {
     return this.deps.store.get().sessions.find((s) => s.id === id);
+  }
+
+  /**
+   * `git init` + a first commit in a folder that isn't a repository yet, then adds it.
+   * Called only after the user chose it in main's native dialog.
+   */
+  async initRepo(dir: string, mode: "commit-files" | "empty"): Promise<Result<Repo>> {
+    let path: string;
+    try {
+      path = realpathSync(dir);
+      if (!statSync(path).isDirectory()) return fail(`${path} isn't a folder`);
+    } catch (e) {
+      return fail(message(e));
+    }
+    const gitDir = join(path, ".git");
+    let created = false;
+    try {
+      const state = await repoState(path);
+      if (state === "repo") return this.addRepo(path);
+      if (state === "none") {
+        if (isUnsafeInitRoot(path, homedir())) return fail(`AgentMob won't turn ${path} into a git repository: pick a project folder.`);
+        if (existsSync(gitDir)) return fail(`${gitDir} exists but git doesn't read it as a repository: check it by hand.`);
+        await git(path, ["init", "--quiet"]);
+        created = true;
+      }
+      if (mode === "commit-files") await git(path, ["add", "--all"], 120_000);
+      await git(path, ["commit", "--quiet", "--allow-empty", "-m", "Initial commit"], 120_000);
+    } catch (e) {
+      // Never leave a half-made repository behind: undo the git init this call did.
+      if (created) rmSync(gitDir, { recursive: true, force: true });
+      return fail(
+        `${created ? "Nothing was changed: " : ""}git couldn't make the first commit in ${path}: ${message(e)}. ` +
+          "Check your git setup (name and email, commit signing) and add the folder again.",
+      );
+    }
+    return this.addRepo(path);
   }
 
   async addRepo(dir: string): Promise<Result<Repo>> {

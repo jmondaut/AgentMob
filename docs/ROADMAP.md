@@ -105,6 +105,13 @@ with a what-happens summary; branch-named, renamable sessions; worktree help;
 New branch / Existing branch dialog. Details: docs/iterations/09-feedback-1.md.
 **Done when:** each of the seven points has an e2e check or a screenshot that shows it.
 
+## Iteration 10 — Feedback round 2  · status: done
+A stopped session shows a hollow dot and "Stop agent & shell" is disabled; adding a
+folder without git offers `git init` + a first commit. Details:
+docs/iterations/10-feedback-2.md.
+**Done when:** stopping twice isn't possible; a plain folder can be added (files
+committed, empty commit, or cancelled with nothing changed) — e2e round2.spec.
+
 ## Later (not scheduled)
 Packaging a signed `.app` (electron-builder) · `npm audit` picomatch ReDoS in dev
 tooling (re-check when a fixed version ships) · pty output flow control

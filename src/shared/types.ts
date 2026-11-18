@@ -5,7 +5,8 @@ export const APP_VERSION_ARG = "--agentmob-app-version=";
 
 export type AgentKind = "claude" | "copilot" | "codex" | "shell";
 export type PaneKind = "agent" | "shell";
-export type AgentStatus = "busy" | "waiting" | "idle" | "unknown";
+/** "stopped": neither the agent nor the shell pane is running (nothing to stop). */
+export type AgentStatus = "busy" | "waiting" | "idle" | "unknown" | "stopped";
 export type StatusMap = Readonly<Record<string, AgentStatus>>;
 export type LaunchableAgent = Exclude<AgentKind, "shell">;
 export const LAUNCHABLE_AGENTS: readonly LaunchableAgent[] = ["claude", "copilot", "codex"];

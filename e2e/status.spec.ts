@@ -123,8 +123,11 @@ test("heuristic path: a Copilot-like CLI's output drives busy → waiting → id
   await expectStatus(page, "feat/copilot", "idle");
 });
 
-test("shell sessions report no status", async () => {
+test("shell sessions report no status; a session with nothing running is stopped", async () => {
   const { page } = ctx;
+  // Never opened: nothing runs in it.
+  await expect(row(page, "main")).toHaveAttribute("data-status", "stopped");
+  await row(page, "main").getByTestId("eye-toggle").click();
   await expect(row(page, "main")).toHaveAttribute("data-status", "unknown");
 });
 

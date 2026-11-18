@@ -92,14 +92,16 @@ export class Removal {
             if (rest.length > 0) throw new Error(`these weren't stashed (nested repository or submodule?): ${rest.slice(0, 5).join(", ")}`);
             break;
           }
-          case "end":
+          case "end": {
             // Panes first; the tile hides only once they're really gone.
-            await this.tmux.killSession(tmuxSessionName(s.id, "agent"));
-            await this.tmux.killSession(tmuxSessionName(s.id, "shell"));
+            const names = [tmuxSessionName(s.id, "agent"), tmuxSessionName(s.id, "shell")];
+            const wasRunning = (await Promise.all(names.map((n) => this.tmux.hasSession(n)))).some(Boolean);
+            for (const n of names) await this.tmux.killSession(n);
             this.sessions.setVisible(s.id, false);
             this.previews.close(s.id);
-            done.push("Stopped the agent and shell panes");
+            done.push(wasRunning ? "Stopped the agent and shell panes" : "Nothing was running: the agent and shell were already stopped");
             break;
+          }
           case "remove-worktree":
             await git(repo, ["worktree", "remove", "--", s.worktreePath], 60_000);
             done.push(`Removed the worktree ${s.worktreePath}`);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyHeuristic, effectiveStatus, HOOK_EVENT_STATES, looksLikePrompt, parseStatusPost } from "./status";
+import { classifyHeuristic, effectiveStatus, HOOK_EVENT_STATES, looksLikePrompt, parseStatusPost, withLiveness } from "./status";
 
 describe("hook events", () => {
   it("map as SPEC §4 says", () => {
@@ -68,5 +68,13 @@ describe("effectiveStatus", () => {
     expect(effectiveStatus("claude", null, "busy")).toBe("busy");
     expect(effectiveStatus("copilot", "idle", "busy")).toBe("busy");
     expect(effectiveStatus("shell", "idle", "busy")).toBe("unknown");
+  });
+});
+
+describe("withLiveness", () => {
+  it("says stopped only when neither pane runs", () => {
+    expect(withLiveness("busy", false, false)).toBe("stopped");
+    expect(withLiveness("waiting", true, false)).toBe("waiting");
+    expect(withLiveness("unknown", false, true)).toBe("unknown");
   });
 });

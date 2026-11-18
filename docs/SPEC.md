@@ -49,7 +49,8 @@ track of which one needs attention.
   the page as it was. Nothing else is stopped or reloaded meanwhile.
 
 ## 4. Status detection
-States: `busy`, `waiting` (needs input), `idle`, `unknown`.
+States: `busy`, `waiting` (needs input), `idle`, `unknown`, and `stopped` when neither
+pane is running (Stop is then disabled).
 - **Claude Code**: hooks. AgentMob sets `AGENTMOB_SESSION_ID` and
   `AGENTMOB_STATUS_URL` in each pane's environment. A user-level Claude Code hook
   (installed by AgentMob with consent, no-op when the env var is absent) posts the
@@ -61,6 +62,8 @@ States: `busy`, `waiting` (needs input), `idle`, `unknown`.
 - No LLM-based classification.
 
 ## 5. Sessions & worktrees
+- Adding a folder that isn't a git repository offers, in a native dialog, to run
+  `git init` with a first commit (of the current files, or empty); cancel changes nothing.
 - Sidebar is built from `git worktree list --porcelain` of each added repo, refreshed
   periodically and on focus. Worktrees created outside AgentMob appear automatically.
 - Creating a session makes a new worktree folder for a new branch or for an existing
@@ -116,3 +119,5 @@ macOS on Apple Silicon. Node via nvm. tmux available.
   (iter 8).
 - 2026-11-18 — user feedback (iter 9): sessions named after their branch and
   renamable; New branch / Existing branch; Stop vs Delete wording; worktree help.
+- 2026-11-18 — user feedback (iter 10): a stopped session shows it and can't be
+  stopped again; non-git folders can be initialised when added.

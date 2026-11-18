@@ -2,7 +2,7 @@
 // pane's screen for other CLIs (SPEC §4). Emits the whole map when anything changes.
 import { createHash } from "node:crypto";
 import type { AgentStatus, Session, StatusMap } from "@shared/types";
-import { classifyHeuristic, effectiveStatus } from "./core/status";
+import { classifyHeuristic, effectiveStatus, withLiveness } from "./core/status";
 import { tmuxSessionName } from "./core/sessions";
 import type { TmuxHost } from "./tmuxHost";
 
@@ -86,7 +86,11 @@ export class StatusTracker {
           this.seen.set(s.id, seen);
           heuristic = classifyHeuristic({ lastChangeAt: seen.lastChangeAt, now, quietMs: this.opts.quietMs, screen });
         }
-        next[s.id] = effectiveStatus(s.agent, this.hook.get(s.id) ?? null, heuristic);
+        const agentUp = running.has(name);
+        const shellUp = running.has(tmuxSessionName(s.id, "shell"));
+        // A stopped session forgets its last hook state: it's stale once the panes are gone.
+        if (!agentUp && !shellUp) this.hook.delete(s.id);
+        next[s.id] = withLiveness(effectiveStatus(s.agent, this.hook.get(s.id) ?? null, heuristic), agentUp, shellUp);
       }
       const ids = new Set(sessions.map((s) => s.id));
       for (const id of this.seen.keys()) if (!ids.has(id)) this.seen.delete(id);

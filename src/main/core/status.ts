@@ -74,6 +74,14 @@ export function classifyHeuristic(i: HeuristicInput): AgentStatus {
   return looksLikePrompt(i.screen) ? "waiting" : "idle";
 }
 
+/**
+ * A session with neither pane running is "stopped", whatever the last hook or screen
+ * said: there's nothing to stop, and showing it starts fresh shells.
+ */
+export function withLiveness(status: AgentStatus, agentUp: boolean, shellUp: boolean): AgentStatus {
+  return agentUp || shellUp ? status : "stopped";
+}
+
 /** Which source decides a session's state. */
 export function effectiveStatus(agent: AgentKind, hook: AgentStatus | null, heuristic: AgentStatus): AgentStatus {
   if (agent === "shell") return "unknown";
