@@ -30,6 +30,8 @@ see "Harness evolution" below.
   Terminal text in e2e: `paneFlatText()` in `e2e/helpers.ts` (DOM `.xterm-rows`, soft
   wraps undone). tmux runs with `smcup@:rmcup@` so xterm.js keeps scrollback.
 - Verify with `npm run verify` (stops at first failure; `--from <step>` to resume).
+- Tile drag-and-drop is HTML5 DnD: Playwright `dragTo` drives it in Electron. Don't
+  change the DOM inside `dragstart` (Chromium cancels the drag) — defer with a timeout.
 - Preview views are native layers: `page.screenshot()` can't see them. Use
   `screenshotWithViews()` / `previewInfo()` from `e2e/helpers.ts`.
 

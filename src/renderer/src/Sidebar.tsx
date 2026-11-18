@@ -14,6 +14,8 @@ interface Props {
   readonly statuses: StatusMap;
   readonly loaded: boolean;
   readonly notice: string;
+  /** Page of an open session when there are several pages, else null. */
+  readonly pageOf: (sessionId: string) => number | null;
   readonly onAddRepo: () => void;
   readonly onNewSession: (repo: Repo) => void;
   readonly onSelect: (session: Session) => void;
@@ -21,7 +23,7 @@ interface Props {
 }
 
 /** Repos and their sessions: status dot, name, agent, branch, eye toggle (SPEC §3). */
-export function Sidebar({ state, statuses, loaded, notice, onAddRepo, onNewSession, onSelect, onToggleVisible }: Props) {
+export function Sidebar({ state, statuses, loaded, notice, pageOf, onAddRepo, onNewSession, onSelect, onToggleVisible }: Props) {
   const statusOf = (s: Session): AgentStatus => statuses[s.id] ?? "unknown";
   const sessions = attentionOrder(state.sessions, statusOf);
   const needsHook = state.sessions.some((s) => s.agent === "claude");
@@ -59,7 +61,14 @@ export function Sidebar({ state, statuses, loaded, notice, onAddRepo, onNewSessi
               >
                 <span className={`status-dot status-${statusOf(s)}`} title={STATUS_LABEL[statusOf(s)]} data-testid="status-dot" />
                 <span className="session-name">Session {s.slot + 1}</span>
-                <span className="session-agent">{AGENT_LABELS[s.agent]}</span>
+                <span className="session-agent">
+                  {pageOf(s.id) !== null && (
+                    <span className="page-badge" title="Page" data-testid="page-badge">
+                      p{(pageOf(s.id) ?? 0) + 1}
+                    </span>
+                  )}
+                  {AGENT_LABELS[s.agent]}
+                </span>
                 <button
                   type="button"
                   className={`eye${s.visible ? " eye-on" : ""}`}

@@ -20,7 +20,7 @@ button { font: inherit; color: inherit; }
 .app {
   display: grid;
   grid-template-columns: 240px 1fr;
-  grid-template-rows: minmax(0, 1fr) 22px;
+  grid-template-rows: minmax(0, 1fr) 26px;
   height: 100%;
 }
 
@@ -129,7 +129,8 @@ button { font: inherit; color: inherit; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap; /* narrow tiles: the buttons go to a second line, the title stays readable */
+  gap: 4px 8px;
   padding: 4px 8px;
   background: var(--panel);
   border-bottom: 1px solid var(--border);
@@ -137,8 +138,8 @@ button { font: inherit; color: inherit; }
   white-space: nowrap;
 }
 .tile-header .status-dot { margin-right: -2px; }
-.tile-title { flex: 1; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
-.tile-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.tile-title { flex: 1 1 150px; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.tile-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; margin-left: auto; }
 .tile-sep { width: 1px; height: 14px; background: var(--border); margin: 0 2px; }
 .chip {
   background: var(--panel-2);
@@ -287,11 +288,43 @@ button { font: inherit; color: inherit; }
 
 .statusbar {
   grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
   border-top: 1px solid var(--border);
   color: var(--muted);
   font-size: 11px;
-  padding: 3px 10px;
+  padding: 0 10px;
 }
+.statusbar-version { margin-left: auto; }
+
+/* Pages (SPEC §3) */
+.pagebar { display: flex; align-items: center; gap: 12px; }
+.page-tabs { display: flex; align-items: center; gap: 4px; }
+.page-tab {
+  position: relative;
+  min-width: 22px;
+  height: 18px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.page-tab-on { color: var(--text); border-color: var(--accent); }
+.page-tab-end { border-style: dashed; }
+.page-waiting { position: absolute; top: -3px; right: -3px; width: 7px; height: 7px; }
+.drop-over { outline: 2px solid var(--accent); outline-offset: -2px; }
+.per-page { display: inline-flex; align-items: center; gap: 4px; }
+.per-page select { font: inherit; background: transparent; color: var(--text); border: 1px solid var(--border); border-radius: 4px; }
+.page-badge { margin-right: 5px; font-size: 10px; color: var(--muted); border: 1px solid var(--border); border-radius: 3px; padding: 0 3px; }
+.tile-header[draggable="true"] { cursor: grab; }
+.tile-slot.dragging { opacity: 0.5; }
 
 /* Preview tab: browser bar + the area the native view is laid over */
 .browser { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }

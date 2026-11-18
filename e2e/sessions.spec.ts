@@ -65,10 +65,10 @@ test("add a repo and create two sessions (new branch + existing worktree)", asyn
   await createSession(page, { existing: repo, agent: "copilot" });
 
   // Adding the repo discovered its main worktree first (slot 0), so the new branch
-  // took slot 1. Tiles are ordered by slot.
+  // took slot 1. Tiles are in the order they were opened (SPEC §3 pages).
   await expect(tiles(page)).toHaveCount(2);
-  await expect(page.getByTestId("tile-header").nth(0)).toHaveText(/Session 1 – Copilot – main/);
-  await expect(page.getByTestId("tile-header").nth(1)).toHaveText(/Session 2 – Claude Code – feat\/one/);
+  await expect(page.getByTestId("tile-header").nth(0)).toHaveText(/Session 2 – Claude Code – feat\/one/);
+  await expect(page.getByTestId("tile-header").nth(1)).toHaveText(/Session 1 – Copilot – main/);
   await expect(page.getByTestId("session-row")).toHaveCount(2);
 });
 

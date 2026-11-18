@@ -1,7 +1,6 @@
 // Merges what `git worktree list` reports into the stored sessions (SPEC §5:
 // worktrees created outside AgentMob appear automatically).
 import type { Session, Worktree } from "@shared/types";
-import { MAX_VISIBLE_TILES } from "@shared/layout";
 import { portForSlot } from "./ports";
 import { nextFreeSlot, sessionIdFor } from "./sessions";
 import { worktreeLabel } from "./worktrees";
@@ -90,22 +89,10 @@ export function isUsableWorktreePath(path: string, exists: (path: string) => boo
 }
 
 /**
- * Shows or hides a session. Showing past the cap hides the least recently shown
- * visible session, so at most MAX_VISIBLE_TILES are ever visible.
+ * Shows or hides a session. No cap here: pages hold any number of open sessions
+ * (SPEC §3); the open-session limit is checked by the caller.
  */
 export function setVisibility(current: readonly Session[], id: string, visible: boolean, now: number): Session[] {
-  const target = current.find((s) => s.id === id);
-  if (!target) return [...current];
-  let next = current.map((s) => (s.id === id ? { ...s, visible, shownAt: visible ? now : s.shownAt } : s));
-  if (!visible) return next;
-  const shown = next.filter((s) => s.visible);
-  if (shown.length > MAX_VISIBLE_TILES) {
-    const evict = shown
-      .filter((s) => s.id !== id)
-      .sort((a, b) => a.shownAt - b.shownAt || a.slot - b.slot)
-      .slice(0, shown.length - MAX_VISIBLE_TILES)
-      .map((s) => s.id);
-    next = next.map((s) => (evict.includes(s.id) ? { ...s, visible: false } : s));
-  }
-  return next;
+  if (!current.some((s) => s.id === id)) return [...current];
+  return current.map((s) => (s.id === id ? { ...s, visible, shownAt: visible && !s.visible ? now : s.shownAt } : s));
 }

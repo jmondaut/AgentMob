@@ -7,6 +7,7 @@ import { presetCommand } from "./core/presets";
 import { isShellCommand } from "./core/tmux";
 import { branchNameError, sessionIdFor, worktreePathFor } from "./core/sessions";
 import { setVisibility, syncSessions, type DiscoveredRepo } from "./core/sync";
+import { MAX_OPEN_SESSIONS, moveInOrder } from "@shared/layout";
 import { addWorktree, listWorktrees, mainWorktreeOf } from "./git";
 import { paneSpec, type PaneOptions } from "./panes";
 import type { Store } from "./store";
@@ -89,12 +90,14 @@ export class Sessions {
       await this.sync();
       const id = sessionIdFor(worktreePath);
       if (!this.get(id)) return fail("worktree wasn't found after creating it");
+      // At the open-session limit the new session is created hidden.
+      const show = this.get(id)?.visible === true || this.canOpen();
       this.commit((s) => ({
         ...s,
         sessions: setVisibility(
           s.sessions.map((x) => (x.id === id ? { ...x, agent: req.agent } : x)),
           id,
-          true,
+          show,
           this.now(),
         ),
       }));
@@ -106,9 +109,33 @@ export class Sessions {
   }
 
   setVisible(id: string, visible: boolean): Result<null> {
-    if (!this.get(id)) return fail("unknown session");
+    const session = this.get(id);
+    if (!session) return fail("unknown session");
+    if (visible && !session.visible && !this.canOpen()) {
+      return fail(`${MAX_OPEN_SESSIONS} sessions are open — hide one first (it keeps running).`);
+    }
     this.commit((s) => ({ ...s, sessions: setVisibility(s.sessions, id, visible, this.now()) }));
     return ok(null);
+  }
+
+  /** Reorders an open session (drag onto a tile or a page tab, SPEC §3). */
+  move(id: string, toIndex: number): Result<null> {
+    const { order } = this.deps.store.get().layout;
+    if (!order.includes(id)) return fail("session isn't open");
+    const next = moveInOrder(order, id, toIndex);
+    if (next.every((x, i) => x === order[i])) return ok(null); // no write for a no-op
+    this.commit((s) => ({ ...s, layout: { ...s.layout, order: moveInOrder(s.layout.order, id, toIndex) } }));
+    return ok(null);
+  }
+
+  setPerPage(perPage: number): Result<null> {
+    if (this.deps.store.get().layout.perPage === perPage) return ok(null);
+    this.commit((s) => ({ ...s, layout: { ...s.layout, perPage } }));
+    return ok(null);
+  }
+
+  private canOpen(): boolean {
+    return this.deps.store.get().sessions.filter((s) => s.visible).length < MAX_OPEN_SESSIONS;
   }
 
   /** Preset: types the agent's command into the agent pane (creating it if needed). */

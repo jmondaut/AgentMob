@@ -4,7 +4,7 @@ import { dialog, ipcMain, type BrowserWindow, type IpcMainEvent, type IpcMainInv
 import { IPC } from "@shared/ipc";
 import type { Result } from "@shared/types";
 import { isAppUrl } from "./core/navigation";
-import { parseBounds, isAbsolutePath, isSessionId, isTermId, isTermSize, parseCreateSession, parseTerminalOpen } from "./core/validate";
+import { parseBounds, isAbsolutePath, isSessionId, isTermId, isTermSize, parseCreateSession, parseTerminalOpen, isPerPage, isOrderIndex } from "./core/validate";
 import { isLaunchableAgent } from "./core/presets";
 import type { DiffService } from "./diffService";
 import type { PreviewManager } from "./previewManager";
@@ -74,6 +74,12 @@ export function registerIpc(deps: Deps): void {
   handle(IPC.sessionsSetVisible, (_e, id, visible) =>
     isSessionId(id) && typeof visible === "boolean" ? sessions.setVisible(id, visible) : fail("bad request"),
   );
+
+  handle(IPC.sessionsMove, (_e, id, toIndex) =>
+    isSessionId(id) && isOrderIndex(toIndex) ? sessions.move(id, toIndex) : fail("bad request"),
+  );
+
+  handle(IPC.layoutSetPerPage, (_e, perPage) => (isPerPage(perPage) ? sessions.setPerPage(perPage) : fail("bad request")));
 
   handle(IPC.sessionsLaunch, (_e, id, agent) =>
     isSessionId(id) && isLaunchableAgent(agent) ? sessions.launch(id, agent) : fail("bad request"),

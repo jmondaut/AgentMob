@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
+import { DEFAULT_LAYOUT } from "@shared/layout";
 import type { AppState } from "@shared/types";
 
-const EMPTY: AppState = { repos: [], sessions: [] };
+const EMPTY: AppState = { repos: [], sessions: [], layout: DEFAULT_LAYOUT };
 
 /** App state from main, kept current through `state:changed` pushes. */
 export function useAppState(): { state: AppState; loaded: boolean } {

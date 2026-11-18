@@ -93,9 +93,13 @@ describe("setVisibility", () => {
     expect(shown.find((s) => s.id === firstId)).toMatchObject({ visible: true, shownAt: 200 });
   });
 
-  it("caps at 4 by hiding the least recently shown", () => {
+  it("never hides other sessions: pages hold the rest (SPEC §3)", () => {
     const next = setVisibility([...four, fifth], fifth.id, true, 100);
-    expect(next.filter((s) => s.visible).map((s) => s.slot)).toEqual([1, 2, 3, 4]);
+    expect(next.filter((s) => s.visible).map((s) => s.slot)).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it("keeps shownAt when an open session is shown again", () => {
+    expect(setVisibility(four, firstId, true, 999).find((s) => s.id === firstId)?.shownAt).toBe(10);
   });
 
   it("ignores unknown ids", () => {

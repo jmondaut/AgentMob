@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseBounds, isAbsolutePath, isTermId, isTermSize, parseCreateSession, parseTerminalOpen, sanitizeStoredState } from "./validate";
+import { parseBounds, isAbsolutePath, isTermId, isTermSize, parseCreateSession, parseTerminalOpen, sanitizeStoredState, isPerPage, isOrderIndex } from "./validate";
 
 describe("parseCreateSession", () => {
   it("accepts both request kinds", () => {
@@ -51,7 +51,8 @@ describe("sanitizeStoredState", () => {
   const repo = { path: "/r", name: "r" };
   const good = { id: "0123456789", repoPath: "/r", worktreePath: "/w", branch: "main", slot: 0, port: 3100, agent: "claude", visible: true, shownAt: 5 };
   it("keeps valid entries", () => {
-    expect(sanitizeStoredState({ repos: [repo], sessions: [good] })).toEqual({ repos: [repo], sessions: [good] });
+    const layout = { order: ["0123456789"], perPage: 6 };
+    expect(sanitizeStoredState({ repos: [repo], sessions: [good], layout })).toEqual({ repos: [repo], sessions: [good], layout });
   });
   it("drops malformed, orphaned and duplicate entries", () => {
     const out = sanitizeStoredState({
@@ -75,8 +76,27 @@ describe("sanitizeStoredState", () => {
     expect(sanitizeStoredState({ repos: [repo], sessions: [old] }).sessions).toEqual([{ ...good, shownAt: 0 }]);
   });
   it("survives garbage", () => {
-    expect(sanitizeStoredState(null)).toEqual({ repos: [], sessions: [] });
-    expect(sanitizeStoredState({ repos: "x", sessions: 5 })).toEqual({ repos: [], sessions: [] });
+    const empty = { repos: [], sessions: [], layout: { order: [], perPage: 4 } };
+    expect(sanitizeStoredState(null)).toEqual(empty);
+    expect(sanitizeStoredState({ repos: "x", sessions: 5, layout: { order: "x", perPage: "9" } })).toEqual(empty);
+  });
+  it("builds a layout for state stored before pages existed", () => {
+    const b = { ...good, id: "abcdefabcd", slot: 1 };
+    const out = sanitizeStoredState({ repos: [repo], sessions: [b, good, { ...good, id: "abcdefabce", visible: false }] });
+    expect(out.layout).toEqual({ order: ["0123456789", "abcdefabcd"], perPage: 4 });
+  });
+  it("keeps only session-id strings in a stored order and clamps per page", () => {
+    const out = sanitizeStoredState({ repos: [repo], sessions: [good], layout: { order: ["0123456789", 3, "../x"], perPage: 30 } });
+    expect(out.layout).toEqual({ order: ["0123456789"], perPage: 9 });
+  });
+});
+
+describe("layout payloads", () => {
+  it("accepts per-page 1–9 and sane order indexes", () => {
+    expect([1, 4, 9].every(isPerPage)).toBe(true);
+    expect([0, 10, 4.5, "4", Number.NaN, null].some(isPerPage)).toBe(false);
+    expect([0, 3, 10_000].every(isOrderIndex)).toBe(true);
+    expect([-1, 1.5, 10_001, "2", Number.POSITIVE_INFINITY].some(isOrderIndex)).toBe(false);
   });
 });
 

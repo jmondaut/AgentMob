@@ -82,7 +82,7 @@ test("hiding then showing a tile keeps its terminal state", async () => {
   await expect.poll(() => paneFlatText(tileFor(page, "ext").getByTestId("pane-shell")), { timeout: 10_000 }).toContain("marker-42");
 });
 
-test("at most 4 tiles: showing a 5th hides the least recently shown", async () => {
+test("4 tiles per page: a 5th opens on page 2, page 1 keeps running", async () => {
   const { page } = ctx;
   for (const b of ["w3", "w4", "w5"]) git("worktree", "add", "-q", "-b", b, join(repoRoot, b));
   for (const b of ["w3", "w4", "w5"]) await expect(row(page, b)).toBeVisible({ timeout: 3_000 });
@@ -93,12 +93,15 @@ test("at most 4 tiles: showing a 5th hides the least recently shown", async () =
   const cols = await page.getByTestId("grid").evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
   expect(cols).toBe(2);
 
-  // w5 makes 5 → ext (shown first) is hidden.
+  // w5 makes 5 → it opens on page 2 (alone, full size); nothing is hidden.
   await row(page, "w5").getByTestId("eye-toggle").click();
+  await expect(page.getByTestId("grid")).toHaveAttribute("data-page", "1");
+  await expect(visibleTiles(page)).toHaveCount(1);
+  await expect(row(page, "ext")).toHaveAttribute("data-visible", "true");
+  await expect(row(page, "w5").getByTestId("page-badge")).toHaveText("p2");
+  await page.getByTestId("page-tab").filter({ hasText: "1" }).click();
   await expect(visibleTiles(page)).toHaveCount(4);
-  await expect(row(page, "ext")).toHaveAttribute("data-visible", "false");
-  await expect(row(page, "w5")).toHaveAttribute("data-visible", "true");
-  // Every visible pane is attached and shows its shell prompt.
+  // Every pane on page 1 is attached and shows its shell prompt.
   const panes = visibleTiles(page).locator("[data-testid^=pane-]");
   await expect(panes).toHaveCount(8);
   for (const pane of await panes.all()) {

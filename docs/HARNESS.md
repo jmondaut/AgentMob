@@ -20,7 +20,7 @@ wrong (logged in `.artifacts/harness-log.jsonl`).
 | `scripts/verify.mjs` (`npm run verify`) | script | All verification steps in order, stops at the first failure, `--from <step>` to resume, always kills the `agentmob-test` tmux server, fails if the real `~/.claude/settings.json` changed during the run |
 | `scripts/check-hooks.mjs` | script | Hook self-test: sample payloads → expected allow/block exit codes (used by `/verify`, `/harness-retro`) |
 | `scripts/check-dev.mjs` | script | `npm run dev` comes up and Electron stays up without errors (used by `/verify`) |
-| `e2e/helpers.ts` | test lib | `launchApp` (temp userData, test tmux socket, temp Claude settings), `runInPane`/`paneFlatText`, `screenshotWithViews` (window + native preview views), `previewInfo`, `startTestServer`, dialog stubs |
+| `e2e/helpers.ts` | test lib | `launchApp` (temp userData, test tmux socket, temp Claude settings), `runInPane` (types at the prompt)/`paneFlatText`, `screenshotWithViews` (window + native preview views), `previewInfo`, `startTestServer`, dialog stubs |
 | `scripts/fake-agent.sh` | script | Simulated agent for tests: fires Claude hook events from a settings file, streams output, asks (y/n) |
 | `scripts/check-native.mjs` | script | node-pty spawns under Electron's runtime (first step of `test:e2e`) |
 | `/iterate` | skill | Plan → build → verify → retro → commit for one roadmap iteration |
@@ -67,3 +67,8 @@ wrong (logged in `.artifacts/harness-log.jsonl`).
 - v6 — iter-05 — `screenshotWithViews()` / `previewInfo()` / `startTestServer()` in
   `e2e/helpers.ts` + a CLAUDE.md line — because `page.screenshot()` can't see
   WebContentsViews, so preview UI couldn't be verified by looking.
+- v7 — iter-07 — `runInPane()` waits (best effort) for the shell prompt before
+  typing — because keys typed before readline started garbled lines in two
+  screenshots ("echo m$ echo marker…") and nearly passed for a layout bug.
+- v7 — iter-07 — CLAUDE.md line on HTML5 drag-and-drop in e2e — because the first
+  drag implementation needed the defer-in-dragstart trick to be reliable.

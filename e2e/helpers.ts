@@ -142,6 +142,12 @@ export async function paneFlatText(pane: Locator): Promise<string> {
 /** Types a command line into an xterm pane and waits for `expectText` (wrap-insensitive). */
 export async function runInPane(page: Page, pane: Locator, command: string, expectText: string | RegExp): Promise<void> {
   await expect(pane).toHaveAttribute("data-status", "live");
+  // Type at a prompt: keys sent before bash's readline is up are echoed twice and
+  // garble the line in screenshots ("echo m$ echo marker…"). Best effort, ≤5 s.
+  await expect
+    .poll(async () => (await paneText(pane)).trimEnd().endsWith("$"), { timeout: 5_000 })
+    .toBe(true)
+    .catch(() => undefined);
   await pane.locator(".xterm").click();
   await page.keyboard.type(command);
   await page.keyboard.press("Enter");

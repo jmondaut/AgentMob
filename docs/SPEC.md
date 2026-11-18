@@ -31,13 +31,20 @@ track of which one needs attention.
 - **Sidebar**: one row per session — status dot, name, agent, eye toggle.
   Eye on = tile shown in the grid. Eye off = hidden, keeps running.
   Sessions waiting for input float to the top / flash, especially when hidden.
-- **Grid**: visible sessions as tiles (2×2 for 4). Each tile:
+- **Grid**: open sessions as tiles, in **pages**. "Tiles per page" is a setting
+  (1–9, default 4). A page's layout grows with its tile count: 1 = full, 2 = side by
+  side, 3 = 2 + 1, 4 = 2×2, 5 = 3 + 2, … 9 = 3×3 (fuller rows first, each row's tiles
+  share its width). Past the setting, tiles go on the next page. Sessions on other
+  pages keep running (terminals attached, previews loaded); page tabs show which
+  page has a session waiting. Tiles are reordered by dragging a tile's header onto
+  another tile or onto a page tab. Each tile:
   - header: `Session N – <agent> – <branch>` (branch name, not worktree hash)
   - **agent pane** (large) and **shell pane** (small) stacked on the left,
     both opened in the session's worktree
   - **preview pane** on the right
   - panes resizable / collapsible inside the tile
-- **Focus mode**: one key maximises a tile to the whole grid area, same key restores.
+- **Focus mode**: one key maximises a tile to the whole grid area, same key restores
+  the page as it was. Nothing else is stopped or reloaded meanwhile.
 
 ## 4. Status detection
 States: `busy`, `waiting` (needs input), `idle`, `unknown`.
@@ -98,3 +105,7 @@ macOS on Apple Silicon. Node via nvm. tmux available.
 
 ## Change log
 - 2026-11-18 — initial spec from the design conversation.
+- 2026-11-18 — user: configurable tiles per page, progressive layout, pages instead of
+  hiding past 4, drag to reorder; focus mode keeps every other tile alive (iter 7).
+- 2026-11-18 — user: End / Remove session from the UI, losing nothing by default
+  (iter 8).

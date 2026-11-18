@@ -46,13 +46,22 @@ export interface Session {
   readonly port: number;
   readonly agent: AgentKind;
   readonly visible: boolean;
-  /** When the tile was last shown (ms epoch); picks which tile to hide past 4. */
+  /** When the tile was last opened (ms epoch); orders newly opened tiles. */
   readonly shownAt: number;
+}
+
+/** Grid pages (SPEC §3). */
+export interface LayoutState {
+  /** Open (visible) session ids, in display order; page k holds k*perPage… */
+  readonly order: readonly string[];
+  /** Tiles per page, 1–9. */
+  readonly perPage: number;
 }
 
 export interface AppState {
   readonly repos: readonly Repo[];
   readonly sessions: readonly Session[];
+  readonly layout: LayoutState;
 }
 
 export type CreateSessionRequest =
@@ -145,8 +154,14 @@ export interface AgentmobApi {
   readonly sessions: {
     create(req: CreateSessionRequest): Promise<Result<Session>>;
     setVisible(sessionId: string, visible: boolean): Promise<Result<null>>;
+    /** Moves an open session to `toIndex` in the page order (clamped). */
+    move(sessionId: string, toIndex: number): Promise<Result<null>>;
     /** Types the agent's launch command into the session's agent pane. */
     launch(sessionId: string, agent: LaunchableAgent): Promise<Result<null>>;
+  };
+  readonly layout: {
+    /** Tiles per page, 1–9. */
+    setPerPage(perPage: number): Promise<Result<null>>;
   };
   readonly status: {
     get(): Promise<StatusMap>;

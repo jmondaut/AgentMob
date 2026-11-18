@@ -8,6 +8,8 @@ export const IPC = {
   sessionsCreate: "sessions:create",
   sessionsSetVisible: "sessions:set-visible",
   sessionsLaunch: "sessions:launch",
+  sessionsMove: "sessions:move",
+  layoutSetPerPage: "layout:set-per-page",
   statusGet: "status:get",
   statusChanged: "status:changed",
   hooksStatus: "hooks:status",

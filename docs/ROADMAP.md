@@ -76,10 +76,33 @@ it in that tile; two sessions keep separate cookies (e2e with a tiny local serve
 closes itself; the main page receives the message without reloading; a second pop-up
 replaces the first; other sessions are unaffected.
 
+## Iteration 7 — Pages and adaptive grid  · status: done
+- "Tiles per page" setting (1–9, default 4), persisted; the page layout adapts to its
+  tile count (rows of equal tiles, fuller rows first).
+- Past the setting → more pages (no more hiding the least recently shown). Page tabs
+  in the status bar, ⌘⇧[ / ⌘⇧] to switch, a dot on pages with a waiting session.
+- Drag a tile header onto another tile (take its place) or a page tab (move there).
+- Sessions on other pages stay mounted: terminals attached, previews kept.
+- ⌘↵ focus mode keeps the rest alive and restores the same page.
+**Done when:** with 1–5 tiles per page the grid shows the expected rows; a 6th open
+session (per page 4) lands on page 2 and page 1's tiles keep their terminal output and
+preview page; dragging a tile to page 2 moves it; ⌘↵ and back restores the page.
+
+## Iteration 8 — End and remove sessions  · status: in progress
+- Sidebar row menu: **End session** (stops both tmux panes; files, branch kept) and
+  **Remove session…** (dialog with safety checks: uncommitted/untracked files,
+  ignored files that would be lost, commits not on the base branch / not pushed).
+- Remove options: worktree (default on, never `--force`), branch (default off, never
+  when unmerged), preview storage (default off), save the agent scrollback first.
+- The main checkout can be ended, never removed.
+**Done when:** ending a session kills exactly its two tmux sessions; removing a clean
+worktree deletes it and its sidebar row; a dirty or unmerged one is refused with the
+reason shown; nothing is removed that the dialog didn't list.
+
 ## Later (not scheduled)
 Packaging a signed `.app` (electron-builder) · `npm audit` picomatch ReDoS in dev
 tooling (re-check when a fixed version ships) · pty output flow control
 (pause node-pty when the renderer falls behind) · "Uninstall status hook" button
 (`uninstallHooks` exists) · nicer rendering of new files in the Diff tab · show OSC 8 link targets on hover ·
-downloads from previews (blocked for now) · Notifications for waiting sessions · PR/CI status via `gh` · worktree removal + storage
-cleanup · command palette · Copilot CLI hooks if supported.
+downloads from previews (blocked for now) · Notifications for waiting sessions · PR/CI status via `gh` · bulk cleanup of
+ended sessions · command palette · Copilot CLI hooks if supported.

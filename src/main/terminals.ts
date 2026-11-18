@@ -21,7 +21,7 @@ interface Live {
 const FLUSH_MS = 4;
 const MAX_CHUNK = 256 * 1024;
 /** Hard cap on live tmux clients (4 tiles × 2 panes + headroom). */
-export const MAX_LIVE_TERMINALS = 32;
+export const MAX_LIVE_TERMINALS = 40; // 16 open sessions × 2 panes, plus re-attach slack
 /** Largest single write (a big paste); bigger writes are dropped. */
 export const MAX_WRITE = 256 * 1024;
 

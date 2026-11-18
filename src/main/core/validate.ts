@@ -1,6 +1,7 @@
 // Runtime validation of IPC payloads. Types say what the renderer *should* send;
 // these functions check what it *did* send before main acts on it.
-import type { AgentKind, CreateSessionRequest, PaneKind, Repo, Result, Session, TerminalOpenRequest } from "@shared/types";
+import { clampPerPage, MAX_PER_PAGE, MIN_PER_PAGE } from "@shared/layout";
+import type { AgentKind, CreateSessionRequest, LayoutState, PaneKind, Repo, Result, Session, TerminalOpenRequest } from "@shared/types";
 
 const AGENTS: readonly AgentKind[] = ["claude", "copilot", "codex", "shell"];
 const PANES: readonly PaneKind[] = ["agent", "shell"];
@@ -52,7 +53,7 @@ export function parseTerminalOpen(x: unknown): Result<TerminalOpenRequest> {
 }
 
 /** Drops malformed entries from a loaded state.json (hand-edited or from an old version). */
-export function sanitizeStoredState(raw: unknown): { repos: Repo[]; sessions: Session[] } {
+export function sanitizeStoredState(raw: unknown): { repos: Repo[]; sessions: Session[]; layout: LayoutState } {
   const r = isRecord(raw) ? raw : {};
   const repos = (Array.isArray(r.repos) ? r.repos : []).filter(
     (x): x is Repo => isRecord(x) && isAbsolutePath(x.path) && typeof x.name === "string",
@@ -78,7 +79,22 @@ export function sanitizeStoredState(raw: unknown): { repos: Repo[]; sessions: Se
     if (valid) seen.add(x.id as string);
     return valid;
   });
-  return { repos, sessions };
+  // Stored before iteration 7: no layout — the visible sessions, by slot, 4 per page.
+  const rawLayout = isRecord(r.layout) ? r.layout : {};
+  const order = Array.isArray(rawLayout.order)
+    ? rawLayout.order.filter((x): x is string => isSessionId(x))
+    : [...sessions].filter((s) => s.visible).sort((a, b) => a.slot - b.slot).map((s) => s.id);
+  return { repos, sessions, layout: { order, perPage: clampPerPage(rawLayout.perPage) } };
+}
+
+/** Tiles per page from the renderer: an integer 1–9. */
+export function isPerPage(x: unknown): x is number {
+  return Number.isInteger(x) && (x as number) >= MIN_PER_PAGE && (x as number) <= MAX_PER_PAGE;
+}
+
+/** A target index in the page order: a non-negative integer (main clamps it). */
+export function isOrderIndex(x: unknown): x is number {
+  return Number.isInteger(x) && (x as number) >= 0 && (x as number) <= 10_000;
 }
 
 export function isSessionId(x: unknown): x is string {
