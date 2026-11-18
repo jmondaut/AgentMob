@@ -1,0 +1,45 @@
+# AgentMob harness
+
+The Claude Code setup used to build AgentMob. It's versioned with the code and evolves
+at the end of every iteration through `/harness-retro`, based on what actually went
+wrong (logged in `.artifacts/harness-log.jsonl`).
+
+## Inventory
+
+| Piece | Kind | What it does |
+|---|---|---|
+| `CLAUDE.md` | context | Stack, architecture rules, security invariants, workflow |
+| `docs/SPEC.md` | context | Product decisions — source of truth |
+| `docs/ROADMAP.md` | context | Iterations with status + "Done when" criteria |
+| `SessionStart` → `session-start.mjs` | hook | Prints current iteration, progress and pending friction at session start |
+| `PreToolUse` → `guard.mjs` | hook | Blocks edits that break Electron security invariants; blocks `tmux` commands not on an `agentmob*` socket (heredoc bodies and quoted strings count as data unless a shell runs them; `tmux -V` allowed) |
+| `PostToolUse` → `typecheck-on-edit.mjs` | hook | Typechecks after each TS edit, reports errors to Claude |
+| `PostToolUseFailure` → `friction-log.mjs` | hook | Logs failed tool calls for the retro |
+| `Stop` → `stop-gate.mjs` | hook | If `src/` changed, typecheck + unit tests must pass before Claude stops |
+| `scripts/check-security.mjs` | script | Whole-tree scan for the same security rules (used by `/verify`) |
+| `scripts/check-hooks.mjs` | script | Hook self-test: sample payloads → expected allow/block exit codes (used by `/verify`, `/harness-retro`) |
+| `scripts/check-dev.mjs` | script | `npm run dev` comes up and Electron stays up without errors (used by `/verify`) |
+| `scripts/check-native.mjs` | script | node-pty spawns under Electron's runtime (first step of `test:e2e`) |
+| `/iterate` | skill | Plan → build → verify → retro → commit for one roadmap iteration |
+| `/verify` | skill | Typecheck, lint, security scan, hook self-test, unit, dev launch, e2e + read screenshots |
+| `/harness-retro` | skill | Turns logged friction into hook / skill / agent / context changes (model-invocable so `/iterate` can run it; still waits for the user's OK) |
+| `electron-security-reviewer` | agent | Independent review of windows, views, preload, IPC, pop-ups |
+| `e2e-verifier` | agent | Independent check of an iteration's "Done when" with evidence |
+| permissions in `settings.json` | config | Allows npm/test/git-read/tmux-agentmob; denies `tmux kill-server`, `git push` |
+
+## Changelog
+- v0 — 2026-11-18 — initial harness, written before any code alongside the spec.
+- v1 — iter-00 — guard: heredoc bodies and quoted strings are data unless a shell
+  runs them (shell word on the heredoc's line; `sh -c`/`eval`/`xargs` outside
+  heredocs), `tmux -V` allowed, `tmux` after a quote/backtick caught — because all
+  3 guard blocks in iteration 0 were false positives ("tmux" in file contents and
+  docs text, `tmux -V`), and the new self-test showed `bash -c "tmux kill-server"`
+  slipped through the old rule.
+- v1 — iter-00 — `scripts/check-hooks.mjs` (+ `/verify` step, `/harness-retro` step 4)
+  — because hook payload tests were hand-written twice (by me and by e2e-verifier).
+- v1 — iter-00 — `scripts/check-dev.mjs` (+ `/verify` step) — because "does `npm run
+  dev` start?" was checked by hand three times.
+- v1 — iter-00 — CLAUDE.md › Stack: TS pin, node-pty prebuild/exec-bit setup, how e2e
+  launches the app and asserts security flags — because each cost a failed attempt.
+- v1 — iter-00 — `/harness-retro` no longer `disable-model-invocation` — because
+  `/iterate` step 4 tells Claude to run it and it couldn't.

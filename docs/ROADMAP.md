@@ -1,0 +1,82 @@
+# Roadmap
+
+Status values: `todo` · `in progress` · `done`. `/iterate` picks the first
+iteration that isn't `done`. Each iteration lists what "done" means; `/verify` and the
+`e2e-verifier` agent check against it.
+
+## Iteration 0 — Scaffold  · status: done
+- `git init`, electron-vite + React + TypeScript (strict) project in this folder,
+  keeping the existing `CLAUDE.md`, `docs/`, `.claude/`, `scripts/`.
+- Scripts with the exact names from CLAUDE.md: `dev`, `typecheck`, `lint`, `test`,
+  `test:e2e`, `build`.
+- Vitest with one trivial test. Playwright `_electron` smoke test that launches the
+  built app, waits for `[data-testid=app-root]` and saves
+  `.artifacts/screens/smoke.png`.
+- `node-pty` installed and rebuilt for Electron (`@electron/rebuild` or
+  electron-vite's native module handling); `@xterm/xterm`, `@xterm/addon-fit`,
+  `@xterm/addon-web-links`.
+- Security defaults in place on the main window (see CLAUDE.md). Remove the
+  template's `contextBridge.exposeInMainWorld('electron', electronAPI)` and expose a
+  small typed `window.agentmob` API instead — `node scripts/check-security.mjs` must pass.
+**Done when:** all six scripts pass; the screenshot shows an empty window titled
+AgentMob; hooks in `.claude/` run without errors.
+
+## Iteration 1 — Sessions with real terminals  · status: todo
+- Add a repo (folder picker). Create a session on a new or existing worktree.
+- Tile with agent pane + shell pane, both xterm.js ↔ node-pty ↔ tmux on the
+  `agentmob` socket, cwd = worktree, `PORT` and `AGENTMOB_SESSION_ID` exported.
+- Sessions survive an app restart (reattach to tmux).
+- tmux socket name comes from `AGENTMOB_TMUX_SOCKET` (default `agentmob`); e2e tests
+  set it to `agentmob-test` and use a temp repo + temp `userData` dir.
+- Grid layout (1–4 visible tiles), tile header with branch name.
+**Done when:** you can type `pwd`, `echo $PORT` in both panes and get the worktree
+and the session's port; quit + relaunch reattaches with scrollback intact;
+screenshot of 2 tiles.
+
+## Iteration 2 — Sidebar, visibility, focus  · status: todo
+- Sidebar from `git worktree list --porcelain` (pure parser, unit-tested), periodic
+  refresh; worktrees created outside AgentMob appear.
+- Eye toggle (hidden sessions keep running), focus/maximise key, resizable panes,
+  launch presets (Claude / Copilot / Codex) that type into the agent pane.
+**Done when:** a worktree created with `git worktree add` in a shell shows up within
+the refresh interval; hiding then showing a tile keeps its terminal state.
+
+## Iteration 3 — Status detection  · status: todo
+- Local status server in main (localhost, random port, token).
+- `scripts/fake-agent.sh` to simulate busy / waiting / idle output and hook calls,
+  used by tests instead of real agents.
+- Claude Code hook installer (user-level settings, with consent, no-op without
+  `AGENTMOB_SESSION_ID`). Heuristic detector for other CLIs (pure, unit-tested).
+- Status dots in sidebar + tile header; waiting sessions float/flash.
+**Done when:** fake agent drives all three states for both the hook path and the
+heuristic path in e2e; unit tests cover the heuristic edge cases.
+
+## Iteration 4 — Diff tab  · status: todo
+- Diff | Preview tabs; Monaco diff of the worktree vs its base branch, file list,
+  live refresh on file changes.
+**Done when:** editing a file in the shell pane updates the diff within ~1 s.
+
+## Iteration 5 — Preview tab  · status: todo
+- `WebContentsView` per visible session, partition `persist:agentmob-<id>`, browser bar
+  (← → ⟳ URL, open in Chrome, DevTools), URL normalisation (pure, unit-tested).
+- Link clicks in agent/shell panes → preview; Cmd/Ctrl+click → Chrome.
+- Views dropped for hidden sessions.
+- Main's `web-contents-created` handler keeps every webContents on the app's own URL
+  (`keepOnAppUrl`). Preview views need their own policy there (registry of preview
+  webContents ids) — never loosen the main window's check. Route xterm web-links
+  through it too (the addon's default `window.open` is denied).
+**Done when:** clicking a `http://localhost:<PORT>` link printed in the shell opens
+it in that tile; two sessions keep separate cookies (e2e with a tiny local server).
+
+## Iteration 6 — Pop-ups  · status: todo
+- `setWindowOpenHandler` + `createWindow` → pop-up as second panel under the main
+  page, same partition, `window.opener` kept; max one, new replaces old; auto-collapse
+  on `window.close()`.
+**Done when:** an e2e fixture page opens a pop-up that `postMessage`s to its opener and
+closes itself; the main page receives the message without reloading; a second pop-up
+replaces the first; other sessions are unaffected.
+
+## Later (not scheduled)
+Packaging a signed `.app` (electron-builder) · `npm audit` picomatch ReDoS in dev
+tooling (re-check when a fixed version ships) · Notifications for waiting sessions · PR/CI status via `gh` · worktree removal + storage
+cleanup · command palette · Copilot CLI hooks if supported.

@@ -1,0 +1,100 @@
+# AgentMob — Product spec
+
+Status: decisions agreed with the user on 2026-11-18. Change only with the user's OK,
+and record the change at the bottom.
+
+## 1. Purpose
+Run 3–4 Claude Code sessions and 2–3 GitHub Copilot CLI sessions (and others such as
+Codex) in parallel, each on its own git worktree, from one window — without losing
+track of which one needs attention.
+
+## 2. Model: terminal-first
+- A session is **a real shell in a worktree**, not a wrapped agent process.
+- The user can type anything: `make install`, `claude --worktree …`, `copilot`, tests…
+- "Launch Claude / Copilot / Codex" buttons are **presets that type a command into
+  the agent pane's shell**. They are sugar, not the model.
+- Agents are never required to be launched by AgentMob for the session to work.
+
+## 3. Layout (from the user's sketch)
+```
+┌ AgentMob ───────────────────────────────────────────────────────────────┐
+│ Sidebar             │ ┌ Session 1 – Claude Code – <branch> ┐ ┌ Session 2 … ┐ │
+│ ● Session 1 Claude 👁 │ │ ┌ Agent pane ┐ ┌ [Diff|Preview] ──┐ │ │             │ │
+│ ● Session 2 Claude 👁 │ │ │            │ │ ← → ⟳ [url] ⧉ ⚙ │ │ │             │ │
+│ ◐ Session 3 Copilot👁 │ │ └────────────┘ │                  │ │ │             │ │
+│ ○ Session 4 Claude 👁 │ │ ┌ Shell pane ┐ │                  │ │ │             │ │
+│ ● Session 5 Codex  ⊘ │ │ └────────────┘ └──────────────────┘ │ │             │ │
+│                     │ └─────────────────────────────────────┘ └─────────────┘ │
+│                     │ ┌ Session 3 … ┐ ┌ Session 4 … ┐                         │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+- **Sidebar**: one row per session — status dot, name, agent, eye toggle.
+  Eye on = tile shown in the grid. Eye off = hidden, keeps running.
+  Sessions waiting for input float to the top / flash, especially when hidden.
+- **Grid**: visible sessions as tiles (2×2 for 4). Each tile:
+  - header: `Session N – <agent> – <branch>` (branch name, not worktree hash)
+  - **agent pane** (large) and **shell pane** (small) stacked on the left,
+    both opened in the session's worktree
+  - **preview pane** on the right
+  - panes resizable / collapsible inside the tile
+- **Focus mode**: one key maximises a tile to the whole grid area, same key restores.
+
+## 4. Status detection
+States: `busy`, `waiting` (needs input), `idle`, `unknown`.
+- **Claude Code**: hooks. AgentMob sets `AGENTMOB_SESSION_ID` and
+  `AGENTMOB_STATUS_URL` in each pane's environment. A user-level Claude Code hook
+  (installed by AgentMob with consent, no-op when the env var is absent) posts the
+  state to the local status server:
+  `UserPromptSubmit`/`PreToolUse` → busy, `Notification` → waiting, `Stop` → idle.
+- **Copilot CLI / Codex / others**: hooks if the CLI supports them (check the installed
+  version), otherwise a heuristic: output quiet for N seconds + last line looks like a
+  prompt → waiting; streaming output → busy.
+- No LLM-based classification.
+
+## 5. Sessions & worktrees
+- Sidebar is built from `git worktree list --porcelain` of each added repo, refreshed
+  periodically and on focus. Worktrees created outside AgentMob appear automatically.
+- Creating a session can create a worktree + branch, or adopt an existing worktree.
+- Every pane is a tmux session on the `agentmob` socket:
+  `tmux -L agentmob new-session -A -s agentmob-<sessionId>-<agent|shell> -c <worktree>`
+  with an AgentMob tmux config (status bar off, prefix that doesn't clash with the
+  user's own tmux).
+- Each session gets a dev-server port: `PORT = 3100 + 100 × slot`, exported in both panes.
+- Removing a session: optionally remove the worktree and branch, and clear the
+  session's browser storage.
+
+## 6. Preview pane
+- Tabs at the top: **Diff | Preview**. Switching hides, never destroys.
+- **Diff**: `git diff` of the worktree against its base branch, Monaco diff editor,
+  refreshed live when files change.
+- **Preview**: embedded Chromium (`WebContentsView`) with a browser bar:
+  ← → ⟳, editable URL field, "open in Chrome", DevTools.
+  - Pasting any URL loads it; `localhost:3200` → `http://localhost:3200`.
+  - Browsing never affects the agent or shell panes.
+- **Links in the agent or shell pane**: click → open in this tile's Preview and switch
+  to the Preview tab. Cmd/Ctrl+click → open in the real Chrome. Covers plain-text URLs
+  and OSC 8 hyperlinks.
+- **Sign-ins**: each session has its own sandbox — partition
+  `persist:agentmob-<sessionId>`. Cleared when the worktree/session is removed.
+- **Pop-ups**:
+  - Allowed, **max one per session**. A new pop-up **replaces** the open one
+    (flash the panel so it's noticed).
+  - Shown **inside the preview as a second panel**, stacked under the main page with a
+    draggable divider. Header: read-only URL + close button.
+  - Created through `setWindowOpenHandler` + `createWindow` so the pop-up keeps its
+    `window.opener` link and shares the session's sandbox — sign-in flows can finish
+    and update the main page, which is never closed or reloaded in between.
+  - When the pop-up closes itself, the panel collapses.
+  - Pop-ups never block or affect other sessions.
+- Only visible tiles keep a live web view; hidden sessions drop theirs.
+
+## 7. Out of scope (for now)
+Built-in commit/push/merge/PR UI (use the shell, `lazygit`, `gh`), auto-accepting
+agent prompts, AI-generated names, A/B agent pairs, kanban, MCP server / external API,
+Windows/Linux support.
+
+## 8. Platform
+macOS on Apple Silicon. Node via nvm. tmux available.
+
+## Change log
+- 2026-11-18 — initial spec from the design conversation.
