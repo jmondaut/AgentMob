@@ -29,7 +29,7 @@ const fileRow = (page: Page, path: string): Locator => tile(page).locator(`[data
 /** Text of the modified side: the diff editor's last code editor (side-by-side or inline). */
 const modifiedText = (page: Page) =>
   tile(page)
-    .locator(".monaco-diff-editor .monaco-editor .view-lines")
+    .locator("[data-testid=diff-view] .monaco-diff-editor .monaco-editor .view-lines")
     .last()
     .innerText()
     .then(normalizeSpaces)
@@ -91,7 +91,7 @@ test("untracked, committed and deleted files all show up, vs the merge base", as
 
 test("switching to Preview and back keeps the diff (hidden, not destroyed)", async () => {
   const { page } = ctx;
-  const editor = tile(page).locator(".monaco-diff-editor");
+  const editor = tile(page).locator("[data-testid=diff-view] .monaco-diff-editor");
   await editor.evaluate((el) => el.setAttribute("data-marker", "kept"));
   await tile(page).getByTestId("tab-preview").click();
   await expect(tile(page).getByTestId("diff-view")).toBeHidden();

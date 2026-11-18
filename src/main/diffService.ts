@@ -3,26 +3,14 @@
 import { watch, type FSWatcher } from "node:fs";
 import { constants } from "node:fs";
 import { lstat, open, readlink, realpath } from "node:fs/promises";
-import { execFile } from "node:child_process";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import type { DiffSummary, FileDiff, Result, Session } from "@shared/types";
 import { diffTarget, isRelevantChange, looksBinary, mergeFileLists, parseNameStatusZ, parseUntrackedZ } from "./core/diff";
-import { baseBranchFor, git, GIT_BIN, listWorktrees } from "./git";
-import { gitEnv } from "./core/tmux";
+import { baseBranchFor, git, gitShowBuffer, listWorktrees, MAX_FILE_BYTES } from "./git";
 
-const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const DEBOUNCE_MS = 60;
 /** Bigger diffs are cut (the list says so) — keeps IPC and the UI responsive. */
 export const MAX_DIFF_FILES = 5000;
-
-/** `git show` as raw bytes (binary-safe), capped. */
-function gitShowBuffer(cwd: string, spec: string): Promise<Buffer> {
-  return new Promise((res, rej) => {
-    execFile(GIT_BIN, ["show", spec], { cwd, encoding: "buffer", maxBuffer: MAX_FILE_BYTES + 1024, env: gitEnv(process.env), timeout: 15_000 }, (err, stdout) =>
-      err ? rej(err) : res(stdout),
-    );
-  });
-}
 
 interface Watch {
   readonly watchers: FSWatcher[];

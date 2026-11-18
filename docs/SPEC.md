@@ -64,6 +64,9 @@ pane is running (Stop is then disabled).
 ## 5. Sessions & worktrees
 - Adding a folder that isn't a git repository offers, in a native dialog, to run
   `git init` with a first commit (of the current files, or empty); cancel changes nothing.
+- A repo can be removed from AgentMob (repo ⋯ menu, native confirm): its sessions are
+  stopped (terminal history saved first by default) and leave the sidebar; nothing on
+  disk changes, and adding the folder again brings its sessions back.
 - Sidebar is built from `git worktree list --porcelain` of each added repo, refreshed
   periodically and on focus. Worktrees created outside AgentMob appear automatically.
 - Creating a session makes a new worktree folder for a new branch or for an existing
@@ -79,9 +82,12 @@ pane is running (Stop is then disabled).
   what would be lost; optionally the branch (if merged) and the browser storage.
 
 ## 6. Preview pane
-- Tabs at the top: **Diff | Preview**. Switching hides, never destroys.
+- Tabs at the top: **Diff | History | Preview**. Switching hides, never destroys.
 - **Diff**: `git diff` of the worktree against its base branch, Monaco diff editor,
   refreshed live when files change.
+- **History**: read-only `git log` of the worktree's HEAD (latest 300), commits made on
+  the branch since it left its base highlighted; a commit shows its message, author,
+  date, files and a Monaco diff of each against its first parent. Live.
 - **Preview**: embedded Chromium (`WebContentsView`) with a browser bar:
   ← → ⟳, editable URL field, "open in Chrome", DevTools.
   - Pasting any URL loads it; `localhost:3200` → `http://localhost:3200`.
@@ -121,3 +127,5 @@ macOS on Apple Silicon. Node via nvm. tmux available.
   renamable; New branch / Existing branch; Stop vs Delete wording; worktree help.
 - 2026-11-18 — user feedback (iter 10): a stopped session shows it and can't be
   stopped again; non-git folders can be initialised when added.
+- 2026-11-19 — user feedback (iter 11): native dialogs show AgentMob's icon; repos can
+  be removed from AgentMob; History tab for commits.

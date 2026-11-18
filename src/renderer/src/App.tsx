@@ -25,6 +25,7 @@ export function App() {
   const statuses = useStatus();
   const [dialogRepo, setDialogRepo] = useState<Repo | null>(null);
   const [notice, setNotice] = useState("");
+  const [info, setInfo] = useState("");
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [maximizedId, setMaximizedId] = useState<string | null>(null);
   const [page, setPage] = useState(0);
@@ -104,8 +105,19 @@ export function App() {
 
   const addRepo = async () => {
     setNotice("");
+    setInfo("");
     const res = await window.agentmob.repos.add();
     if (res) report(res);
+  };
+
+  const removeRepo = async (repo: Repo) => {
+    setNotice("");
+    setInfo("");
+    const res = await window.agentmob.repos.remove(repo.path);
+    if (!res) return;
+    if (!res.ok) return setNotice(res.error);
+    if (res.value.problem) setNotice(res.value.problem);
+    else setInfo(res.value.done.join("\n"));
   };
 
   const setVisible = async (s: Session, v: boolean) => {
@@ -177,9 +189,11 @@ export function App() {
         statuses={statuses}
         loaded={loaded}
         notice={notice}
+        info={info}
         pageOf={pages > 1 ? pageOf : () => null}
         onAddRepo={() => void addRepo()}
         onNewSession={setDialogRepo}
+        onRemoveRepo={(r) => void removeRepo(r)}
         onSelect={select}
         onToggleVisible={(s) => void setVisible(s, !s.visible)}
         onHelp={() => setHelp(true)}

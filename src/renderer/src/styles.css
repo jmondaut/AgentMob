@@ -441,3 +441,27 @@ button { font: inherit; color: inherit; }
 .diff-empty-explained { padding: 16px; max-width: 46ch; line-height: 1.5; text-align: center; }
 .row-menu button:disabled { opacity: 0.5; cursor: default; }
 .row-menu button:disabled:hover { background: none; }
+
+/* Iteration 11: remove a repo, History tab */
+.repo-row { position: relative; }
+.repo-row .row-menu { top: 22px; }
+.sidebar-info { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; white-space: pre-line; }
+.history-view { flex: 1; display: flex; min-width: 0; min-height: 0; }
+.history-commits {
+  width: 40%; min-width: 170px; max-width: 340px; overflow: auto; border-right: 1px solid var(--border);
+  padding: 6px 0; font-size: 12px; flex-shrink: 0;
+}
+.history-commit {
+  display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; background: none; border: none;
+  border-left: 2px solid transparent; color: var(--text); padding: 4px 8px; font: inherit; cursor: pointer;
+}
+.history-commit:hover { background: var(--panel-2); }
+.history-mine { border-left-color: var(--accent); }
+.history-subject { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history-meta { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history-badge { font-size: 10px; color: var(--muted); border: 1px solid var(--border); border-radius: 3px; padding: 0 3px; margin-right: 4px; }
+.history-divider { color: var(--muted); font-size: 11px; padding: 6px 8px 2px; border-top: 1px dashed var(--border); margin-top: 4px; }
+.history-detail { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.history-head { flex-shrink: 0; padding: 6px 8px; border-bottom: 1px solid var(--border); font-size: 12px; display: flex; flex-direction: column; gap: 4px; }
+.history-message { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 72px; overflow: auto; line-height: 1.4; }
+.history-files { max-height: 96px; overflow: auto; margin: 0 -8px; }

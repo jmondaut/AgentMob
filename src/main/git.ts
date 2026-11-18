@@ -21,6 +21,18 @@ export function git(cwd: string, args: string[], timeoutMs = 15_000): Promise<st
   });
 }
 
+/** Largest file the Diff and History tabs show as text. */
+export const MAX_FILE_BYTES = 2 * 1024 * 1024;
+
+/** `git show <rev>:<path>` as raw bytes (binary-safe), capped. */
+export function gitShowBuffer(cwd: string, spec: string): Promise<Buffer> {
+  return new Promise((res, rej) => {
+    execFile(GIT_BIN, ["show", spec], { cwd, encoding: "buffer", maxBuffer: MAX_FILE_BYTES + 1024, env: gitEnv(process.env), timeout: 15_000 }, (err, stdout) =>
+      err ? rej(err) : res(stdout),
+    );
+  });
+}
+
 export async function listWorktrees(repoPath: string): Promise<Worktree[]> {
   return parseWorktreePorcelain(await git(repoPath, ["worktree", "list", "--porcelain"]));
 }

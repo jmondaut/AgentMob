@@ -6,12 +6,16 @@ import type { Result } from "@shared/types";
 import { readdirSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename } from "node:path";
+import { showMessageBox } from "./appIcon";
 import { isAppUrl } from "./core/navigation";
 import { initPrompt, isUnsafeInitRoot } from "./core/repoInit";
+import { repoRemovalPrompt } from "./core/repoRemoval";
 import { repoState } from "./git";
 import { parseBounds, isAbsolutePath, isSessionId, isTermId, isTermSize, parseCreateSession, parseTerminalOpen, isPerPage, isOrderIndex, parseRemoveRequest } from "./core/validate";
 import { isLaunchableAgent } from "./core/presets";
 import type { DiffService } from "./diffService";
+import type { HistoryService } from "./historyService";
+import { isCommitHash } from "./core/history";
 import type { PreviewManager } from "./previewManager";
 import type { HookInstaller } from "./hookInstaller";
 import { isSafeRelativePath } from "./core/diff";
@@ -28,6 +32,7 @@ interface Deps {
   readonly status: StatusTracker;
   readonly hooks: HookInstaller;
   readonly diff: DiffService;
+  readonly history: HistoryService;
   readonly preview: PreviewManager;
   readonly removal: Removal;
 }
@@ -35,7 +40,7 @@ interface Deps {
 const fail = <T>(error: string): Result<T> => ({ ok: false, error });
 
 export function registerIpc(deps: Deps): void {
-  const { sessions, terminals, status, hooks, diff, preview, removal } = deps;
+  const { sessions, terminals, status, hooks, diff, history, preview, removal } = deps;
 
   const trusted = (e: IpcMainEvent | IpcMainInvokeEvent): boolean => {
     const win = deps.getWindow();
@@ -54,6 +59,8 @@ export function registerIpc(deps: Deps): void {
       if (trusted(e)) fn(e, ...args);
     });
   };
+
+  const removingRepos = new Set<string>();
 
   handle(IPC.stateGet, () => sessions.state());
 
@@ -76,7 +83,7 @@ export function registerIpc(deps: Deps): void {
       // No repository (or no commit) yet: offer git init + a first commit. The user decides here, in main.
       const entries = readdirSync(dir).filter((e) => e !== ".git");
       const prompt = initPrompt(basename(dir), entries, entries.includes(".gitignore"), state === "no-commits");
-      const { response } = await dialog.showMessageBox(win, {
+      const { response } = await showMessageBox(win, {
         type: "question",
         buttons: prompt.buttons,
         defaultId: 0,
@@ -88,6 +95,38 @@ export function registerIpc(deps: Deps): void {
       return choice === "cancel" ? null : sessions.initRepo(dir, choice);
     } catch (e) {
       return fail(e instanceof Error ? e.message : String(e));
+    }
+  });
+
+  // Consent comes from a native dialog shown by main: the renderer can only ask.
+  handle(IPC.reposRemove, async (_e, repoPath) => {
+    const win = deps.getWindow();
+    const repo = isAbsolutePath(repoPath) ? sessions.state().repos.find((r) => r.path === repoPath) : undefined;
+    if (!repo) return fail("unknown repo");
+    if (!win) return null;
+    if (removingRepos.has(repo.path)) return fail("already in progress");
+    removingRepos.add(repo.path);
+    try {
+      const before = await removal.repoSummary(repo.path);
+      const prompt = repoRemovalPrompt(repo.name, before.sessions, before.running, repo.path);
+      const { response, checkboxChecked } = await showMessageBox(win, {
+        type: "question",
+        buttons: prompt.buttons,
+        defaultId: 0,
+        cancelId: 1,
+        message: prompt.message,
+        detail: prompt.detail,
+        ...(prompt.checkboxLabel ? { checkboxLabel: prompt.checkboxLabel, checkboxChecked: true } : {}),
+      });
+      if (response !== 0) return null;
+      // Never stop something the dialog didn't count.
+      const after = await removal.repoSummary(repo.path);
+      if (after.sessions !== before.sessions || after.running > before.running) {
+        return fail(`${repo.name} changed while the dialog was open (a session was added or started). Nothing was removed: try again.`);
+      }
+      return removal.removeRepo(repo.path, prompt.checkboxLabel !== undefined && checkboxChecked);
+    } finally {
+      removingRepos.delete(repo.path);
     }
   });
 
@@ -143,7 +182,7 @@ export function registerIpc(deps: Deps): void {
   handle(IPC.hooksInstall, async () => {
     const win = deps.getWindow();
     if (!win) return null;
-    const { response } = await dialog.showMessageBox(win, {
+    const { response } = await showMessageBox(win, {
       type: "question",
       buttons: ["Install", "Cancel"],
       defaultId: 0,
@@ -160,6 +199,19 @@ export function registerIpc(deps: Deps): void {
     } catch (err) {
       return fail(err instanceof Error ? err.message : String(err));
     }
+  });
+
+  handle(IPC.historyLog, (_e, id) => {
+    const session = isSessionId(id) ? sessions.get(id) : undefined;
+    return session ? history.log(session) : fail("unknown session");
+  });
+  handle(IPC.historyCommit, (_e, id, hash) => {
+    const session = isSessionId(id) ? sessions.get(id) : undefined;
+    return session && isCommitHash(hash) ? history.commit(session, hash) : fail("bad request");
+  });
+  handle(IPC.historyFile, (_e, id, hash, path) => {
+    const session = isSessionId(id) ? sessions.get(id) : undefined;
+    return session && isCommitHash(hash) && isSafeRelativePath(path) ? history.file(session, hash, path) : fail("bad request");
   });
 
   handle(IPC.diffWatch, (e, id) => {

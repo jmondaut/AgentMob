@@ -19,9 +19,26 @@ const files = [];
   }
 })(src);
 
+// App-consistency rules (not security invariants, so not in the guard hook): a
+// pattern allowed only in the listed files.
+const SCOPED_RULES = [
+  {
+    re: /\bdialog\.showMessageBox\s*\(/,
+    only: ["src/main/appIcon.ts"],
+    why: "use showMessageBox() from src/main/appIcon.ts — it gives native dialogs AgentMob's icon (iter-11: the git init box showed Electron's)",
+  },
+];
+
 let failures = 0;
 for (const f of files) {
   const text = readFileSync(f, "utf8");
+  for (const rule of SCOPED_RULES) {
+    const m = rule.only.includes(relative(root, f)) ? null : rule.re.exec(text);
+    if (m) {
+      console.log(`✗ ${relative(root, f)}:${text.slice(0, m.index).split("\n").length} — ${rule.why}`);
+      failures++;
+    }
+  }
   for (const rule of SECURITY_RULES) {
     const m = rule.re.exec(text);
     if (m) {

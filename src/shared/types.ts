@@ -208,6 +208,41 @@ export interface RemoveOutcome {
   readonly historyFile: string | null;
 }
 
+/** One commit in the History tab (SPEC §6). */
+export interface CommitInfo {
+  readonly hash: string;
+  readonly short: string;
+  readonly subject: string;
+  readonly author: string;
+  /** Author date, unix seconds. */
+  readonly time: number;
+  readonly parents: number;
+  /** On the session's branch since it left its base (or not pushed, on the base itself). */
+  readonly mine: boolean;
+}
+
+export interface CommitLog {
+  readonly branch: string | null;
+  /** What `mine` is measured against ("main", "origin/main"), or null when nothing is. */
+  readonly base: string | null;
+  readonly scope: DiffScope;
+  readonly commits: readonly CommitInfo[];
+  /** More commits exist than are listed. */
+  readonly truncated: boolean;
+}
+
+export interface CommitDetail {
+  readonly hash: string;
+  readonly author: string;
+  readonly time: number;
+  /** Full message. */
+  readonly message: string;
+  readonly parents: number;
+  /** Files changed, against the first parent (an empty tree for the root commit). */
+  readonly files: readonly DiffFile[];
+  readonly truncated: boolean;
+}
+
 /** The API the preload script exposes as `window.agentmob`. Small and typed on purpose. */
 export interface AgentmobApi {
   readonly platform: string;
@@ -222,6 +257,8 @@ export interface AgentmobApi {
   readonly repos: {
     /** Opens the folder picker; adds the chosen repo. `null` = cancelled. */
     add(): Promise<Result<Repo> | null>;
+    /** Asks (native dialog) and removes the repo from AgentMob; nothing on disk changes. `null` = cancelled. */
+    remove(repoPath: string): Promise<Result<RemoveOutcome> | null>;
     worktrees(repoPath: string): Promise<Result<Worktree[]>>;
     /** Local branches and where each is checked out (null: nowhere). */
     branches(repoPath: string): Promise<Result<BranchInfo[]>>;
@@ -263,6 +300,13 @@ export interface AgentmobApi {
     unwatch(sessionId: string): void;
     file(sessionId: string, path: string): Promise<Result<FileDiff>>;
     onChanged(cb: (sessionId: string, summary: DiffSummary) => void): Unsubscribe;
+  };
+  readonly history: {
+    /** The session's commits, newest first (HEAD of its worktree). */
+    log(sessionId: string): Promise<Result<CommitLog>>;
+    commit(sessionId: string, hash: string): Promise<Result<CommitDetail>>;
+    /** One file of a commit: at its first parent vs at the commit. */
+    file(sessionId: string, hash: string, path: string): Promise<Result<FileDiff>>;
   };
   readonly preview: {
     /** Loads what the user typed (normalised: `localhost:3200` → http://…). */

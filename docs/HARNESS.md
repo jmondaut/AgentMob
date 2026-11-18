@@ -74,3 +74,7 @@ wrong (logged in `.artifacts/harness-log.jsonl`).
   drag implementation needed the defer-in-dragstart trick to be reliable.
 - v8 — iter-09 — CLAUDE.md line on Electron scripts (no top-level await before
   "ready") — because `scripts/make-icon.mjs` hung until it was restructured.
+- v9 — iter-11 — `check-security.mjs` gains scoped rules (pattern allowed only in
+  listed files); first one: native message boxes only through
+  `src/main/appIcon.ts` › `showMessageBox` — because the git init dialog showed
+  Electron's icon, and a new direct `dialog.showMessageBox` would bring it back.

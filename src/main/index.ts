@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { app, BrowserWindow, type WebContents } from "electron";
@@ -7,7 +6,9 @@ import { isPreviewNavigationAllowed, isPreviewSubframeAllowed } from "./core/url
 import { PreviewManager } from "./previewManager";
 import { parsePresetOverrides } from "./core/presets";
 import { APP_VERSION_ARG } from "@shared/types";
+import { devAppIcon } from "./appIcon";
 import { DiffService } from "./diffService";
+import { HistoryService } from "./historyService";
 import { defaultClaudeSettingsPath, HookInstaller } from "./hookInstaller";
 import { IPC } from "@shared/ipc";
 import { registerIpc } from "./ipc";
@@ -132,8 +133,8 @@ app.on("web-contents-created", (_event, contents) => {
 
 void app.whenReady().then(async () => {
   // Dock icon while running from source (a packaged .app uses build/icon.icns).
-  const devIcon = join(app.getAppPath(), "build", "icon.png");
-  if (!app.isPackaged && process.platform === "darwin" && existsSync(devIcon)) app.dock?.setIcon(devIcon);
+  const devIcon = devAppIcon();
+  if (devIcon && process.platform === "darwin") app.dock?.setIcon(devIcon);
   const userData = app.getPath("userData");
   const tmux = new TmuxHost(userData, devOverrides ? process.env.AGENTMOB_TMUX_SOCKET : undefined);
   await tmux.reloadConfigIfRunning();
@@ -157,7 +158,7 @@ void app.whenReady().then(async () => {
     externalOpenLog,
   );
   const removal = new Removal(sessions, tmux, previews, userData);
-  registerIpc({ getWindow: () => mainWindow, rendererEntryUrl, sessions, terminals, status: tracker, hooks, diff, preview: previews, removal });
+  registerIpc({ getWindow: () => mainWindow, rendererEntryUrl, sessions, terminals, status: tracker, hooks, diff, history: new HistoryService(), preview: previews, removal });
   tracker.start();
   void sessions.sync();
   const timer = setInterval(() => void sessions.sync(), refreshMs);

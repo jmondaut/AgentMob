@@ -101,6 +101,17 @@ export class Sessions {
     }
   }
 
+  /** Forgets a repo and its sessions (SPEC §5). Nothing on disk changes; callers stop the panes first. */
+  removeRepo(repoPath: string): Result<null> {
+    if (!this.knownRepo(repoPath)) return fail("unknown repo");
+    this.commit((s) => ({
+      ...s,
+      repos: s.repos.filter((r) => r.path !== repoPath),
+      sessions: s.sessions.filter((x) => x.repoPath !== repoPath),
+    }));
+    return ok(null);
+  }
+
   async branches(repoPath: string): Promise<Result<BranchInfo[]>> {
     if (!this.knownRepo(repoPath)) return fail("unknown repo");
     try {
@@ -159,6 +170,8 @@ export class Sessions {
         if (!listed) return fail("that worktree doesn't belong to this repo");
       }
       await this.sync();
+      // The repo may have been removed from AgentMob while git was working.
+      if (!this.knownRepo(req.repoPath)) return fail(`The repo was removed from AgentMob meanwhile. The worktree is at ${worktreePath}: add the repo again to see it.`);
       const id = sessionIdFor(worktreePath);
       if (!this.get(id)) return fail("worktree wasn't found after creating it");
       // At the open-session limit the new session is created hidden.
@@ -242,8 +255,11 @@ export class Sessions {
         worktrees: await listWorktrees(repo.path).catch(() => null),
       })),
     );
-    // Re-read after the awaits: another change may have landed meanwhile.
-    const { changed, sessions } = syncSessions(this.deps.store.get().sessions, discovered, existsSync);
+    // Re-read after the awaits: another change may have landed meanwhile (a repo
+    // removed during the await must not get its sessions back).
+    const known = new Set(this.deps.store.get().repos.map((r) => r.path));
+    const stillKnown = discovered.filter((d) => known.has(d.repoPath));
+    const { changed, sessions } = syncSessions(this.deps.store.get().sessions, stillKnown, existsSync);
     if (changed) this.commit((s) => ({ ...s, sessions }));
   }
 

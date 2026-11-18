@@ -112,6 +112,14 @@ docs/iterations/10-feedback-2.md.
 **Done when:** stopping twice isn't possible; a plain folder can be added (files
 committed, empty commit, or cancelled with nothing changed) — e2e round2.spec.
 
+## Iteration 11 — Feedback round 3  · status: done
+Native dialogs show AgentMob's icon; "Remove from AgentMob…" on each repo (sessions
+stopped, nothing deleted); History tab with the session's commits and their diffs.
+Details: docs/iterations/11-feedback-3.md.
+**Done when:** e2e round3.spec: the git-init box gets a non-empty icon; History lists
+branch commits marked, shows each commit's files and diff, picks up a new commit;
+removing a repo stops its panes, keeps worktree + branch, and re-adding restores it.
+
 ## Later (not scheduled)
 Packaging a signed `.app` (electron-builder) · `npm audit` picomatch ReDoS in dev
 tooling (re-check when a fixed version ships) · pty output flow control

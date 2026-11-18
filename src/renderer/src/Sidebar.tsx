@@ -18,10 +18,13 @@ interface Props {
   readonly statuses: StatusMap;
   readonly loaded: boolean;
   readonly notice: string;
+  /** Outcome of the last action that went well (e.g. a repo removed). */
+  readonly info: string;
   /** Page of an open session when there are several pages, else null. */
   readonly pageOf: (sessionId: string) => number | null;
   readonly onAddRepo: () => void;
   readonly onNewSession: (repo: Repo) => void;
+  readonly onRemoveRepo: (repo: Repo) => void;
   readonly onHelp: () => void;
   readonly onSelect: (session: Session) => void;
   readonly onToggleVisible: (session: Session) => void;
@@ -32,7 +35,7 @@ interface Props {
 
 /** Repos and their sessions: status, name, agent, where the files live, eye, menu (SPEC §3). */
 export function Sidebar(props: Props) {
-  const { state, statuses, loaded, notice, pageOf, onAddRepo, onNewSession, onHelp } = props;
+  const { state, statuses, loaded, notice, info, pageOf, onAddRepo, onNewSession, onRemoveRepo, onHelp } = props;
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   useEffect(() => {
@@ -55,6 +58,11 @@ export function Sidebar(props: Props) {
         + Add repo
       </button>
       {notice && <p className="sidebar-notice">{notice}</p>}
+      {info && (
+        <p className="sidebar-info" data-testid="sidebar-info">
+          {info}
+        </p>
+      )}
       <HookBanner needed={needsHook} />
 
       {state.repos.map((repo) => (
@@ -70,7 +78,35 @@ export function Sidebar(props: Props) {
               <button type="button" className="link-button" onClick={() => onNewSession(repo)} data-testid="new-session">
                 + Session
               </button>
+              <button
+                type="button"
+                className="row-menu-button"
+                title="Repo actions…"
+                aria-haspopup="menu"
+                aria-expanded={menuFor === repoMenuId(repo)}
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={() => setMenuFor(menuFor === repoMenuId(repo) ? null : repoMenuId(repo))}
+                data-testid="repo-menu"
+              >
+                ⋯
+              </button>
             </span>
+            {menuFor === repoMenuId(repo) && (
+              <div className="row-menu" role="menu" data-testid="repo-menu-popup" onMouseDown={(e) => e.stopPropagation()}>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuFor(null);
+                    onRemoveRepo(repo);
+                  }}
+                  data-testid="menu-remove-repo"
+                >
+                  <span className="menu-label">Remove from AgentMob…</span>
+                  <span className="menu-hint">Stops its sessions. Folder, worktrees and branches stay on disk.</span>
+                </button>
+              </div>
+            )}
           </div>
           {sessions
             .filter((s) => s.repoPath === repo.path)
@@ -101,6 +137,8 @@ export function Sidebar(props: Props) {
     </aside>
   );
 }
+
+const repoMenuId = (repo: Repo) => `repo:${repo.path}`;
 
 interface RowProps extends Props {
   readonly session: Session;

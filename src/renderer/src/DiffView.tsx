@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { DiffFile, DiffSummary, FileDiff } from "@shared/types";
-import { languageFor, monaco } from "./monaco";
+import { useMonacoDiff } from "./useMonacoDiff";
 
-const STATUS_MARK: Record<DiffFile["status"], string> = { added: "A", modified: "M", deleted: "D", untracked: "U" };
+export const STATUS_MARK: Record<DiffFile["status"], string> = { added: "A", modified: "M", deleted: "D", untracked: "U" };
 
 /** Diff tab (SPEC §6): file list + Monaco diff of the worktree vs its base, live. */
 export function DiffView({ sessionId, active }: { readonly sessionId: string; readonly active: boolean }) {
@@ -12,7 +12,6 @@ export function DiffView({ sessionId, active }: { readonly sessionId: string; re
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
   const host = useRef<HTMLDivElement>(null);
-  const editor = useRef<monaco.editor.IStandaloneDiffEditor | null>(null);
 
   // Watch the worktree while this view exists (hidden tabs keep watching: switching
   // tabs never loses state, SPEC §6).
@@ -55,49 +54,7 @@ export function DiffView({ sessionId, active }: { readonly sessionId: string; re
   // What's shown: only the loaded file that matches the current selection.
   const shown = file && file.path === current ? file : null;
 
-  // One diff editor per view; models swapped when the file changes.
-  useEffect(() => {
-    const el = host.current;
-    if (!el) return;
-    const ed = monaco.editor.createDiffEditor(el, {
-      theme: "agentmob-dark",
-      readOnly: true,
-      originalEditable: false,
-      automaticLayout: true,
-      minimap: { enabled: false },
-      renderSideBySide: true,
-      useInlineViewWhenSpaceIsLimited: true,
-      renderSideBySideInlineBreakpoint: 700,
-      scrollBeyondLastLine: false,
-      fontSize: 12,
-      renderOverviewRuler: false,
-    });
-    editor.current = ed;
-    return () => {
-      const model = ed.getModel();
-      ed.dispose();
-      model?.original.dispose();
-      model?.modified.dispose();
-      editor.current = null;
-    };
-  }, []);
-
-  useEffect(() => {
-    const ed = editor.current;
-    if (!ed) return;
-    const old = ed.getModel();
-    if (!shown || shown.skipped) {
-      ed.setModel(null);
-    } else {
-      const lang = languageFor(shown.path);
-      ed.setModel({
-        original: monaco.editor.createModel(shown.original, lang),
-        modified: monaco.editor.createModel(shown.modified, lang),
-      });
-    }
-    old?.original.dispose();
-    old?.modified.dispose();
-  }, [shown]);
+  useMonacoDiff(host, shown);
 
   return (
     <div className="diff-view" data-testid="diff-view" hidden={!active}>

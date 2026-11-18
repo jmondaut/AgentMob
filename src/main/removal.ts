@@ -60,6 +60,41 @@ export class Removal {
     });
   }
 
+  /** How many sessions a repo has, and how many have a pane running (for the dialog). */
+  async repoSummary(repoPath: string): Promise<{ sessions: number; running: number }> {
+    const own = this.sessions.state().sessions.filter((s) => s.repoPath === repoPath);
+    const running = await Promise.all(own.map((s) => this.isRunning(s)));
+    return { sessions: own.length, running: running.filter(Boolean).length };
+  }
+
+  /**
+   * Removes a repo from AgentMob (SPEC §5): stops each of its sessions (saving the
+   * terminal history of running ones if asked), then forgets the repo. Files, worktrees
+   * and branches are never touched. Stops at the first session that fails to stop.
+   */
+  async removeRepo(repoPath: string, saveHistory: boolean): Promise<Result<RemoveOutcome>> {
+    if (!this.sessions.state().repos.some((r) => r.path === repoPath)) return fail("unknown repo");
+    const done: string[] = [];
+    const historyFiles: string[] = [];
+    for (const s of this.sessions.state().sessions.filter((x) => x.repoPath === repoPath)) {
+      const steps: RemovalStep[] = saveHistory && (await this.isRunning(s)) ? ["save-history", "end"] : ["end"];
+      const res = await this.exclusive(s.id, () => this.run(s, steps));
+      if (!res.ok) return ok({ done, problem: `Stopping ${s.branch} failed: ${res.error}. The repo was kept.`, historyFile: historyFiles[0] ?? null });
+      if (res.value.historyFile) historyFiles.push(res.value.historyFile);
+      if (res.value.problem) return ok({ done, problem: `${s.branch}: ${res.value.problem} The repo was kept.`, historyFile: historyFiles[0] ?? null });
+      if (res.value.historyFile) done.push(`Saved the terminal history of ${s.branch} to ${res.value.historyFile}`);
+    }
+    const forgot = this.sessions.removeRepo(repoPath);
+    if (!forgot.ok) return forgot;
+    done.unshift(`Removed ${basename(repoPath)} from AgentMob. Nothing was deleted on disk.`);
+    return ok({ done, problem: null, historyFile: historyFiles[0] ?? null });
+  }
+
+  private async isRunning(s: Session): Promise<boolean> {
+    const names = [tmuxSessionName(s.id, "agent"), tmuxSessionName(s.id, "shell")];
+    return (await Promise.all(names.map((n) => this.tmux.hasSession(n)))).some(Boolean);
+  }
+
   private async exclusive(id: string, fn: () => Promise<Result<RemoveOutcome>>): Promise<Result<RemoveOutcome>> {
     if (this.busy.has(id)) return fail("already in progress");
     this.busy.add(id);

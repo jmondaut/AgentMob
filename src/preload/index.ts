@@ -29,6 +29,7 @@ const api: AgentmobApi = {
   }),
   repos: Object.freeze({
     add: () => ipcRenderer.invoke(IPC.reposAdd),
+    remove: (repoPath: string) => ipcRenderer.invoke(IPC.reposRemove, repoPath),
     worktrees: (repoPath: string) => ipcRenderer.invoke(IPC.reposWorktrees, repoPath),
     branches: (repoPath: string) => ipcRenderer.invoke(IPC.reposBranches, repoPath),
     worktreePathFor: (repoPath: string, branch: string) => ipcRenderer.invoke(IPC.reposWorktreePathFor, repoPath, branch),
@@ -59,6 +60,11 @@ const api: AgentmobApi = {
     unwatch: (sessionId) => ipcRenderer.send(IPC.diffUnwatch, sessionId),
     file: (sessionId, path) => ipcRenderer.invoke(IPC.diffFile, sessionId, path),
     onChanged: (cb) => subscribe(IPC.diffChanged, cb),
+  }),
+  history: Object.freeze({
+    log: (sessionId) => ipcRenderer.invoke(IPC.historyLog, sessionId),
+    commit: (sessionId, hash) => ipcRenderer.invoke(IPC.historyCommit, sessionId, hash),
+    file: (sessionId, hash, path) => ipcRenderer.invoke(IPC.historyFile, sessionId, hash, path),
   }),
   preview: Object.freeze({
     navigate: (sessionId, input) => ipcRenderer.invoke(IPC.previewNavigate, sessionId, input),
