@@ -139,6 +139,13 @@ Tests can never start a real agent CLI. Details: docs/iterations/14-feedback-6.m
 **Done when:** e2e round6.spec: Copilot / Codex / Claude sessions show their (fake)
 preset running in the agent pane without a click; Shell runs nothing.
 
+## Iteration 15 — Feedback round 7  · status: done
+A session with an agent opens on its agent pane alone; Shell and Preview are one click
+away. Details: docs/iterations/15-feedback-7.md.
+**Done when:** e2e round7.spec: an agent session shows only its agent pane (full tile
+width), both chips open their pane; a link in the agent pane opens the preview; a
+Shell session opens with all three.
+
 ## Later (not scheduled)
 Packaging a signed `.app` (electron-builder) · `npm audit` picomatch ReDoS in dev
 tooling (re-check when a fixed version ships) · pty output flow control

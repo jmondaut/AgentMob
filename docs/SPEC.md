@@ -49,7 +49,10 @@ track of which one needs attention.
   - **agent pane** (large) and **shell pane** (small) stacked on the left,
     both opened in the session's worktree
   - **preview pane** on the right
-  - panes resizable / collapsible inside the tile
+  - panes resizable / collapsible inside the tile. A session with an agent opens on
+    the agent pane alone (Shell and Preview hidden, one click on their header chips;
+    a link clicked in a terminal still opens the preview); a Shell session opens with
+    all three
 - **Focus mode**: one key maximises a tile to the whole grid area, same key restores
   the page as it was. Nothing else is stopped or reloaded meanwhile.
 
@@ -139,3 +142,4 @@ macOS on Apple Silicon. Node via nvm. tmux available.
 - 2026-11-19 — user feedback (iter 12): the sidebar is resizable.
 - 2026-11-19 — user feedback (iter 13): a waiting session stops pulsing once seen.
 - 2026-11-19 — user feedback (iter 14): the agent chosen for a new session starts.
+- 2026-11-19 — user feedback (iter 15): agent sessions open on the agent pane alone.

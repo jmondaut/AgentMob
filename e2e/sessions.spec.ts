@@ -38,6 +38,12 @@ test.afterAll(async () => {
 
 const tiles = (page: Page) => page.getByTestId("tile");
 const tileFor = (page: Page, branch: string): Locator => page.locator(`[data-testid=tile][data-branch="${branch}"]`);
+/** Agent sessions open on the agent pane alone (SPEC §3): show the shell pane. */
+async function showShell(tile: Locator) {
+  const chip = tile.getByTestId("toggle-shell");
+  if (!/chip-on/.test((await chip.getAttribute("class")) ?? "")) await chip.click();
+  await expect(tile.getByTestId("pane-shell")).toBeVisible();
+}
 
 async function createSession(page: Page, opts: { branch: string; agent: string }) {
   await page.getByTestId("new-session").click();
@@ -82,6 +88,7 @@ test("both panes run in the worktree with PORT and AGENTMOB_SESSION_ID", async (
     const tile = tileFor(page, c.branch);
     const id = await tile.getAttribute("data-session-id");
     expect(id).toMatch(/^[0-9a-f]{10}$/);
+    await showShell(tile);
     for (const pane of ["pane-agent", "pane-shell"]) {
       const p = tile.getByTestId(pane);
       await expect(p).toHaveAttribute("data-status", "live");
@@ -108,6 +115,7 @@ test("quit + relaunch reattaches to the same tmux sessions with scrollback", asy
   page = ctx.page;
   await expect(tiles(page)).toHaveCount(2);
   const tile = tileFor(page, "feat/one");
+  await showShell(tile);
   const shellAgain = tile.getByTestId("pane-shell");
   await expect(shellAgain).toHaveAttribute("data-status", "live");
   await expect.poll(() => paneFlatText(shellAgain), { timeout: 10_000 }).toContain("line-80");

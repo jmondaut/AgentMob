@@ -23,8 +23,11 @@ const SHORT: Record<(typeof LAUNCHABLE_AGENTS)[number], string> = { claude: "Cla
 
 /** One session: header, agent pane above shell pane on the left, preview on the right. */
 export function Tile({ session, status, seen, maximized, onFocus, onToggleMaximize, onDragStart, onDragEnd }: Props) {
-  const [shellCollapsed, setShellCollapsed] = useState(false);
-  const [previewCollapsed, setPreviewCollapsed] = useState(false);
+  // A session with an agent opens on the agent pane alone; Shell and Preview are one
+  // click away (header chips). A plain shell session opens with everything (SPEC §3).
+  const agentOnly = session.agent !== "shell";
+  const [shellCollapsed, setShellCollapsed] = useState(agentOnly);
+  const [previewCollapsed, setPreviewCollapsed] = useState(agentOnly);
   const [error, setError] = useState("");
   const [link, setLink] = useState<LinkRequest | null>(null);
   const name = displayName(session);
