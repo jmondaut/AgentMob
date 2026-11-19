@@ -81,3 +81,7 @@ wrong (logged in `.artifacts/harness-log.jsonl`).
 - v10 — iter-12 — `previewInfo()` returns the preview view's bounds — because
   nothing could prove a native preview layer stays aligned with its DOM slot when
   the layout around it moves (resizable sidebar).
+- v11 — iter-14 — main gives every agent preset a harmless `echo` stand-in when it
+  runs on the e2e tmux socket (`withTestFallbacks`), and `launchApp()` sets fake
+  presets for all three agents — because the New session dialog now starts the
+  chosen agent (default Claude), and a test must never start a real CLI.

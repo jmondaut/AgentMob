@@ -133,6 +133,12 @@ Details: docs/iterations/13-feedback-5.md.
 clicking into its tile stops both while the status stays waiting; looking away keeps
 it quiet; its next wait pulses again; nothing counts while AgentMob isn't in front.
 
+## Iteration 14 — Feedback round 6  · status: done
+The agent chosen in the New session dialog starts right away (was only a label).
+Tests can never start a real agent CLI. Details: docs/iterations/14-feedback-6.md.
+**Done when:** e2e round6.spec: Copilot / Codex / Claude sessions show their (fake)
+preset running in the agent pane without a click; Shell runs nothing.
+
 ## Later (not scheduled)
 Packaging a signed `.app` (electron-builder) · `npm audit` picomatch ReDoS in dev
 tooling (re-check when a fixed version ships) · pty output flow control

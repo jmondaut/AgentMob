@@ -8,6 +8,8 @@ interface Props {
   readonly onClose: () => void;
   /** Opens a session that already exists (its folder is there already). */
   readonly onOpen: (session: Session) => void;
+  /** Something to tell after the dialog closed (the agent didn't start). */
+  readonly onNotice: (message: string) => void;
 }
 
 type Mode = "new-branch" | "existing-branch";
@@ -16,7 +18,7 @@ type Mode = "new-branch" | "existing-branch";
  * A new session = a new folder (git worktree) for a new or an existing branch.
  * Folders that already exist are already sessions: they're listed to open instead.
  */
-export function NewSessionDialog({ repo, sessions, onClose, onOpen }: Props) {
+export function NewSessionDialog({ repo, sessions, onClose, onOpen, onNotice }: Props) {
   const [mode, setMode] = useState<Mode>("new-branch");
   const [branch, setBranch] = useState("");
   const [existing, setExisting] = useState("");
@@ -70,9 +72,18 @@ export function NewSessionDialog({ repo, sessions, onClose, onOpen }: Props) {
     setBusy(true);
     setError("");
     const res = await window.agentmob.sessions.create({ kind: mode, repoPath: repo.path, branch: chosen, agent });
+    if (!res.ok) {
+      setBusy(false);
+      setError(res.error);
+      return;
+    }
+    // The chosen agent starts right away, like its preset button in the tile header.
+    if (agent !== "shell") {
+      const launched = await window.agentmob.sessions.launch(res.value.id, agent);
+      if (!launched.ok) onNotice(`${AGENT_LABELS[agent]} didn't start in ${res.value.branch}: ${launched.error}`);
+    }
     setBusy(false);
-    if (res.ok) onClose();
-    else setError(res.error);
+    onClose();
   };
 
   return (

@@ -74,6 +74,8 @@ pane is running (Stop is then disabled).
   disk changes, and adding the folder again brings its sessions back.
 - Sidebar is built from `git worktree list --porcelain` of each added repo, refreshed
   periodically and on focus. Worktrees created outside AgentMob appear automatically.
+- The agent picked in the New session dialog starts right away in the agent pane (its
+  preset, as if its button were clicked); "Shell" starts nothing.
 - Creating a session makes a new worktree folder for a new branch or for an existing
   branch not checked out anywhere; existing worktrees are already in the sidebar
   and are opened from there (or from the dialog's "Already have a folder?" list).
@@ -136,3 +138,4 @@ macOS on Apple Silicon. Node via nvm. tmux available.
   be removed from AgentMob; History tab for commits.
 - 2026-11-19 — user feedback (iter 12): the sidebar is resizable.
 - 2026-11-19 — user feedback (iter 13): a waiting session stops pulsing once seen.
+- 2026-11-19 — user feedback (iter 14): the agent chosen for a new session starts.

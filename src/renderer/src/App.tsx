@@ -62,7 +62,9 @@ export function App() {
     };
   }, []);
   const onScreen = maximized ? [maximized] : onPage;
-  const looking = windowFocused && focusedId !== null && onScreen.some((s) => s.id === focusedId) ? focusedId : null;
+  // A dialog over the grid means you're not looking at any tile.
+  const dialogOpen = dialogRepo !== null || removing !== null || help;
+  const looking = windowFocused && !dialogOpen && focusedId !== null && onScreen.some((s) => s.id === focusedId) ? focusedId : null;
   const [seenWaiting, setSeenWaiting] = useState<ReadonlySet<string>>(() => new Set());
   const nextSeenWaiting = nextSeen(seenWaiting, (id) => statuses[id], looking);
   if (nextSeenWaiting !== seenWaiting) setSeenWaiting(nextSeenWaiting); // render-time update, no effect needed
@@ -297,7 +299,7 @@ export function App() {
 
       {help && <HelpDialog onClose={() => setHelp(false)} />}
       {removing && <RemoveSessionDialog session={removing.session} mode={removing.mode} onClose={() => setRemoving(null)} />}
-      {dialogRepo && <NewSessionDialog repo={dialogRepo} sessions={state.sessions} onClose={() => setDialogRepo(null)} onOpen={select} />}
+      {dialogRepo && <NewSessionDialog repo={dialogRepo} sessions={state.sessions} onClose={() => setDialogRepo(null)} onOpen={select} onNotice={setNotice} />}
     </div>
     </OverlayContext.Provider>
   );

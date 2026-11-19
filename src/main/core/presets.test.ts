@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isLaunchableAgent, parsePresetOverrides, presetCommand } from "./presets";
+import { isLaunchableAgent, parsePresetOverrides, presetCommand, withTestFallbacks } from "./presets";
 
 describe("presets", () => {
   it("default to the CLI names", () => {
@@ -25,5 +25,20 @@ describe("presets", () => {
     expect(isLaunchableAgent("claude")).toBe(true);
     expect(isLaunchableAgent("shell")).toBe(false);
     expect(isLaunchableAgent(1)).toBe(false);
+  });
+});
+
+describe("withTestFallbacks", () => {
+  it("leaves overrides alone outside tests", () => {
+    expect(withTestFallbacks({ claude: "echo x" }, false)).toEqual({ claude: "echo x" });
+  });
+
+  it("never lets a test start a real agent", () => {
+    const p = withTestFallbacks({ claude: "echo fake" }, true);
+    expect(p.claude).toBe("echo fake");
+    for (const agent of ["copilot", "codex"] as const) {
+      expect(p[agent]).toMatch(/^echo "agentmob-test: /);
+      expect(presetCommand(agent, p)).not.toBe(agent);
+    }
   });
 });

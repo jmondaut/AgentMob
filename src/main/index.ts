@@ -4,7 +4,7 @@ import { app, BrowserWindow, type WebContents } from "electron";
 import { isAppUrl } from "./core/navigation";
 import { isPreviewNavigationAllowed, isPreviewSubframeAllowed } from "./core/url";
 import { PreviewManager } from "./previewManager";
-import { parsePresetOverrides } from "./core/presets";
+import { parsePresetOverrides, withTestFallbacks } from "./core/presets";
 import { APP_VERSION_ARG } from "@shared/types";
 import { devAppIcon } from "./appIcon";
 import { DiffService } from "./diffService";
@@ -39,7 +39,10 @@ const paneCommand = devOverrides && process.env.AGENTMOB_SHELL
   : undefined;
 
 // Preset command overrides for e2e, so tests never start a real agent CLI.
-const presetOverrides = devOverrides ? parsePresetOverrides(process.env.AGENTMOB_PRESET_COMMANDS) : {};
+// Under e2e (its own tmux socket) a real agent CLI is never started (CLAUDE.md › How we work).
+const presetOverrides = devOverrides
+  ? withTestFallbacks(parsePresetOverrides(process.env.AGENTMOB_PRESET_COMMANDS), !!process.env.AGENTMOB_TMUX_SOCKET)
+  : {};
 
 // How often worktrees are re-listed (SPEC §5: periodically and on focus).
 const refreshMs = (() => {

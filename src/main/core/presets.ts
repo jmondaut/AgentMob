@@ -38,3 +38,17 @@ export function presetCommand(agent: LaunchableAgent, overrides: Partial<Record<
 export function isLaunchableAgent(x: unknown): x is LaunchableAgent {
   return typeof x === "string" && (LAUNCHABLE_AGENTS as readonly string[]).includes(x);
 }
+
+/**
+ * Under test (the e2e tmux socket), every agent without an override gets a harmless
+ * stand-in, so no test can ever start a real Claude Code / Copilot / Codex.
+ */
+export function withTestFallbacks(
+  overrides: Partial<Record<LaunchableAgent, string>>,
+  testMode: boolean,
+): Partial<Record<LaunchableAgent, string>> {
+  if (!testMode) return overrides;
+  const out: Partial<Record<LaunchableAgent, string>> = { ...overrides };
+  for (const agent of LAUNCHABLE_AGENTS) out[agent] ??= `echo "agentmob-test: the real ${DEFAULT_PRESET_COMMANDS[agent]} is never started in tests"`;
+  return out;
+}

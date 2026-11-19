@@ -39,6 +39,13 @@ export async function launchApp(opts: LaunchOptions = {}): Promise<Launched> {
   const userData = opts.userData ?? tempDir("agentmob-e2e-");
   // Never let a test touch the real ~/.claude/settings.json.
   const claudeSettings = join(userData, "claude-settings.json");
+  // Agent presets type a harmless echo, never a real CLI (a spec may override some).
+  const presets = {
+    claude: "echo fake-claude-started",
+    copilot: "echo fake-copilot-started",
+    codex: "echo fake-codex-started",
+    ...(opts.env?.AGENTMOB_PRESET_COMMANDS ? (JSON.parse(opts.env.AGENTMOB_PRESET_COMMANDS) as Record<string, string>) : {}),
+  };
   const app = await electron.launch({
     // The project dir, not out/main/index.js: Electron then reads package.json
     // (name, version, "main": out/main/index.js) like the real app does.
@@ -54,6 +61,7 @@ export async function launchApp(opts: LaunchOptions = {}): Promise<Launched> {
       AGENTMOB_CLAUDE_SETTINGS: claudeSettings,
       ELECTRON_RENDERER_URL: "", // always the built renderer, never a dev server
       ...opts.env,
+      AGENTMOB_PRESET_COMMANDS: JSON.stringify(presets),
     },
   });
   const page = await app.firstWindow();
