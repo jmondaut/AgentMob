@@ -162,10 +162,18 @@ goes into its own folder (0700) after consent; a session with the account gets
 `CLAUDE_CONFIG_DIR` and its hook drives the status; custom commands never run under
 test; removing an agent keeps its sessions.
 
+## Iteration 19 — Extra terminals  · status: done
+More than one terminal per session: a server next to its client, a frontend next to its
+backend. Details: docs/iterations/19-extra-terminals.md.
+**Done when:** e2e round10.spec: "+" adds a terminal beside the shell and focuses it;
+each runs its own command; the list survives a reload (read from tmux); "✕" and `exit`
+close one and kill its tmux session; the lowest free number is reused; at most 6;
+Ending the session stops them all.
+
 ## Later (not scheduled)
 Packaging a signed `.app` (electron-builder) · `npm audit` picomatch ReDoS in dev
 tooling (re-check when a fixed version ships) · pty output flow control
 (pause node-pty when the renderer falls behind) · "Uninstall status hook" button
 (`uninstallHooks` exists) · nicer rendering of new files in the Diff tab · show OSC 8 link targets on hover ·
-downloads from previews (blocked for now) · Notifications for waiting sessions · PR/CI status via `gh` · bulk cleanup of
+rename / maximise extra terminals, show their running command, ⌘T for a new one · downloads from previews (blocked for now) · Notifications for waiting sessions · PR/CI status via `gh` · bulk cleanup of
 ended sessions · "Reveal in Finder" for saved terminal history · command palette · Copilot CLI hooks if supported.

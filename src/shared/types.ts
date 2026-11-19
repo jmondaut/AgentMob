@@ -6,6 +6,11 @@ export const APP_VERSION_ARG = "--agentmob-app-version=";
 /** An agent id: one of `AppState.agents`, or "shell" (no agent). See shared/agents.ts. */
 export type AgentKind = string;
 export type PaneKind = "agent" | "shell";
+/** An extra terminal of a session (SPEC §3): `term-<n>`, n = 1…MAX_EXTRA_TERMINALS. */
+export type ExtraPane = `term-${number}`;
+export type PaneId = PaneKind | ExtraPane;
+/** At most this many extra terminals per session. */
+export const MAX_EXTRA_TERMINALS = 6;
 /** "stopped": neither the agent nor the shell pane is running (nothing to stop). */
 export type AgentStatus = "busy" | "waiting" | "idle" | "unknown" | "stopped";
 export type StatusMap = Readonly<Record<string, AgentStatus>>;
@@ -91,7 +96,7 @@ export type Result<T> = { readonly ok: true; readonly value: T } | { readonly ok
 
 export interface TerminalOpenRequest {
   readonly sessionId: string;
-  readonly pane: PaneKind;
+  readonly pane: PaneId;
   readonly cols: number;
   readonly rows: number;
 }
@@ -163,6 +168,13 @@ export type PreviewTarget = "page" | "popup";
 export interface HookInstallStatus {
   readonly installed: boolean;
   readonly settingsPath: string;
+}
+
+/** Whether a Claude Code account (config folder) is signed in. */
+export interface AccountAuth {
+  readonly loggedIn: boolean;
+  readonly email?: string | undefined;
+  readonly method?: string | undefined;
 }
 
 /** What removing a session would affect (SPEC §5), computed by main from git. */
@@ -288,6 +300,14 @@ export interface AgentmobApi {
     /** Types the agent's launch command into the session's agent pane. */
     launch(sessionId: string, agent: string): Promise<Result<null>>;
   };
+  readonly extras: {
+    /** Numbers of the session's live extra terminals, ascending. */
+    list(sessionId: string): Promise<Result<number[]>>;
+    /** Starts a new extra terminal (a shell in the worktree); resolves to its number. */
+    add(sessionId: string): Promise<Result<number>>;
+    /** Kills an extra terminal and whatever runs in it. */
+    kill(sessionId: string, n: number): Promise<Result<null>>;
+  };
   readonly layout: {
     /** Tiles per page, 1–9. */
     setPerPage(perPage: number): Promise<Result<null>>;
@@ -302,6 +322,16 @@ export interface AgentmobApi {
     status(agentId?: string): Promise<Result<HookInstallStatus>>;
     /** Asks for consent (native dialog in main), then installs. `null` = declined. */
     install(agentId?: string): Promise<Result<HookInstallStatus> | null>;
+  };
+  readonly accounts: {
+    /** Is this Claude Code account (agent id) signed in? Runs `claude auth status` with its folder. */
+    status(agentId: string): Promise<Result<AccountAuth>>;
+    /** `claude auth login` for the account: opens the browser, resolves when it ends. */
+    login(agentId: string): Promise<Result<AccountAuth>>;
+    /** Stops a login in progress. */
+    cancelLogin(agentId: string): Promise<Result<null>>;
+    /** `claude auth logout` for the account, after a confirmation dialog. `null` = declined. */
+    logout(agentId: string): Promise<Result<AccountAuth> | null>;
   };
   readonly agents: {
     /** Replaces the agent list (validated in main). Built-ins can't be removed. */

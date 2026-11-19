@@ -3,9 +3,11 @@
 import { clampPerPage, MAX_PER_PAGE, MIN_PER_PAGE } from "@shared/layout";
 import { normalizeName } from "@shared/names";
 import { isSessionAgent } from "./presets";
-import type { CreateSessionRequest, LayoutState, PaneKind, RemoveRequest, Repo, Result, Session, TerminalOpenRequest } from "@shared/types";
+import { extraNumber } from "./sessions";
+import type { CreateSessionRequest, LayoutState, PaneId, PaneKind, RemoveRequest, Repo, Result, Session, TerminalOpenRequest } from "@shared/types";
 
 const PANES: readonly PaneKind[] = ["agent", "shell"];
+const isPaneId = (x: unknown): x is PaneId => typeof x === "string" && (PANES.includes(x as PaneKind) || extraNumber(x) !== null);
 const MAX_PATH = 4096;
 
 const ok = <T>(value: T): Result<T> => ({ ok: true, value });
@@ -49,9 +51,9 @@ export function parseTerminalOpen(x: unknown): Result<TerminalOpenRequest> {
   if (!isRecord(x)) return err("request must be an object");
   const { sessionId, pane, cols, rows } = x;
   if (typeof sessionId !== "string" || !/^[0-9a-f]{10}$/.test(sessionId)) return err("bad sessionId");
-  if (typeof pane !== "string" || !PANES.includes(pane as PaneKind)) return err("bad pane");
+  if (!isPaneId(pane)) return err("bad pane");
   if (!isTermSize(cols, rows)) return err("bad size");
-  return ok({ sessionId, pane: pane as PaneKind, cols: cols as number, rows: rows as number });
+  return ok({ sessionId, pane, cols: cols as number, rows: rows as number });
 }
 
 /** Drops malformed entries from a loaded state.json (hand-edited or from an old version). */
@@ -125,3 +127,6 @@ export function parseBounds(x: unknown): { x: number; y: number; width: number; 
   if ((w ?? -1) < 0 || (h ?? -1) < 0) return null;
   return { x: bx ?? 0, y: by ?? 0, width: w ?? 0, height: h ?? 0 };
 }
+
+/** An extra terminal number (1…MAX_EXTRA_TERMINALS). */
+export const isExtraNumber = (x: unknown): x is number => typeof x === "number" && Number.isInteger(x) && extraNumber(`term-${x}`) !== null;

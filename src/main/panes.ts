@@ -1,6 +1,6 @@
 // What a session pane's tmux session looks like — used both when attaching a
 // terminal and when creating the session detached (presets on a hidden tile).
-import type { PaneKind, Session } from "@shared/types";
+import type { PaneId, Session } from "@shared/types";
 import type { AttachSpec } from "./core/tmux";
 import { tmuxSessionName } from "./core/sessions";
 
@@ -13,7 +13,7 @@ export interface PaneOptions {
   readonly statusUrl: () => string | undefined;
 }
 
-export function paneSpec(session: Session, pane: PaneKind, opts: PaneOptions): PaneSpec {
+export function paneSpec(session: Session, pane: PaneId, opts: PaneOptions): PaneSpec {
   const paneCommand = opts.paneCommand;
   const statusUrl = opts.statusUrl();
   return {

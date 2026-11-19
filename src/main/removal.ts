@@ -5,11 +5,12 @@ import { chmodSync, existsSync, mkdirSync, realpathSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { RemovalCheck, RemoveOutcome, RemoveRequest, Result, Session } from "@shared/types";
 import { capList, historyFileName, historyText, parseStatusZ, planRemoval, type RemovalStep } from "./core/removal";
-import { tmuxSessionName } from "./core/sessions";
+import { extraPane, tmuxSessionName } from "./core/sessions";
 import { writeFileAtomic } from "./fsutil";
 import { baseBranchFor, git, listWorktrees } from "./git";
 import type { PreviewManager } from "./previewManager";
 import type { Sessions } from "./sessions";
+import type { Extras } from "./extras";
 import type { TmuxHost } from "./tmuxHost";
 
 const ok = <T>(value: T): Result<T> => ({ ok: true, value });
@@ -26,6 +27,7 @@ export class Removal {
   constructor(
     private readonly sessions: Sessions,
     private readonly tmux: TmuxHost,
+    private readonly extras: Extras,
     private readonly previews: PreviewManager,
     private readonly userDataDir: string,
   ) {}
@@ -92,6 +94,7 @@ export class Removal {
 
   private async isRunning(s: Session): Promise<boolean> {
     const names = [tmuxSessionName(s.id, "agent"), tmuxSessionName(s.id, "shell")];
+    if ((await this.extras.list(s.id)).length > 0) return true;
     return (await Promise.all(names.map((n) => this.tmux.hasSession(n)))).some(Boolean);
   }
 
@@ -132,9 +135,14 @@ export class Removal {
             const names = [tmuxSessionName(s.id, "agent"), tmuxSessionName(s.id, "shell")];
             const wasRunning = (await Promise.all(names.map((n) => this.tmux.hasSession(n)))).some(Boolean);
             for (const n of names) await this.tmux.killSession(n);
+            const extraCount = await this.extras.killAll(s.id);
             this.sessions.setVisible(s.id, false);
             this.previews.close(s.id);
-            done.push(wasRunning ? "Stopped the agent and shell panes" : "Nothing was running: the agent and shell were already stopped");
+            done.push(
+              wasRunning || extraCount > 0
+                ? `Stopped the agent and shell panes${extraCount > 0 ? ` and ${extraCount} extra terminal${extraCount === 1 ? "" : "s"}` : ""}`
+                : "Nothing was running: the agent and shell were already stopped",
+            );
             break;
           }
           case "remove-worktree":
@@ -169,7 +177,10 @@ export class Removal {
 
   private async saveHistory(s: Session): Promise<string> {
     const panes = await Promise.all(
-      (["agent", "shell"] as const).map(async (p) => ({ name: p, text: await this.tmux.captureAll(tmuxSessionName(s.id, p)) })),
+      [...(["agent", "shell"] as const), ...(await this.extras.list(s.id)).map(extraPane)].map(async (p) => ({
+        name: p,
+        text: await this.tmux.captureAll(tmuxSessionName(s.id, p)),
+      })),
     );
     const dir = join(this.userDataDir, "scrollback");
     mkdirSync(dir, { recursive: true, mode: 0o700 });

@@ -3,8 +3,11 @@
 // the agent in it — keeps running.
 import type { IPty } from "node-pty";
 import type { WebContents } from "electron";
-import type { PaneKind, Session } from "@shared/types";
+import type { PaneId, Session } from "@shared/types";
 import { IPC } from "@shared/ipc";
+import { MAX_PER_PAGE } from "@shared/layout";
+import { MAX_EXTRA_TERMINALS } from "@shared/types";
+import { extraNumber } from "./core/sessions";
 import { historyReplay } from "./core/tmux";
 import { paneSpec, type PaneOptions } from "./panes";
 import type { TmuxHost } from "./tmuxHost";
@@ -21,7 +24,7 @@ interface Live {
 const FLUSH_MS = 4;
 const MAX_CHUNK = 256 * 1024;
 /** Hard cap on live tmux clients (4 tiles × 2 panes + headroom). */
-export const MAX_LIVE_TERMINALS = 40; // 16 open sessions × 2 panes, plus re-attach slack
+export const MAX_LIVE_TERMINALS = MAX_PER_PAGE * (2 + MAX_EXTRA_TERMINALS) + 8; // every tile of a full page with all its extras, plus re-attach slack
 /** Largest single write (a big paste); bigger writes are dropped. */
 export const MAX_WRITE = 256 * 1024;
 
@@ -34,9 +37,12 @@ export class Terminals {
     private readonly panes: PaneOptions,
   ) {}
 
-  async open(owner: WebContents, session: Session, pane: PaneKind, cols: number, rows: number): Promise<string> {
+  async open(owner: WebContents, session: Session, pane: PaneId, cols: number, rows: number): Promise<string> {
     const spec = paneSpec(session, pane, this.panes);
     const name = spec.sessionName;
+    // An extra terminal is created by Extras.add, never by attaching: a stale pane must
+    // not bring back one that was killed (or whose session was ended).
+    if (extraNumber(pane) !== null && !(await this.tmux.hasSession(name))) throw new Error("no such terminal");
     const key = `${owner.id}:${session.id}:${pane}`;
     // A second attach to the same pane from the same window replaces the first.
     for (const [id, t] of this.live) if (t.key === key) this.kill(id, t);

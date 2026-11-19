@@ -107,6 +107,21 @@ test("the grid grows with each tile: 1, 2, 2+1, 2×2, 3+2", async () => {
   const title = tileFor(page, "main").locator(".tile-title");
   expect(await title.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   await page.screenshot({ path: join(SCREENS, "pages-five-tiles.png") });
+
+  // Very narrow tiles: the agent chips scroll, Shell / Preview / maximise stay inside the tile.
+  const size = await ctx.app.evaluate(({ BrowserWindow }) => (BrowserWindow.getAllWindows()[0]?.getSize() ?? [1400, 900]));
+  await ctx.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(900, 700));
+  await expect.poll(async () => (await page.viewportSize())?.width ?? 0).toBeLessThanOrEqual(900);
+  for (const tile of await page.getByTestId("tile").all()) {
+    if (!(await tile.isVisible())) continue;
+    const t = await tile.boundingBox();
+    for (const id of ["toggle-shell", "toggle-preview", "maximize"]) {
+      const b = await tile.getByTestId(id).boundingBox();
+      expect(b && t && b.x + b.width <= t.x + t.width + 1, `${id} inside its tile`).toBe(true);
+    }
+  }
+  await page.screenshot({ path: join(SCREENS, "pages-narrow-tiles.png") });
+  await ctx.app.evaluate(({ BrowserWindow }, { w, h }) => BrowserWindow.getAllWindows()[0]?.setSize(w, h), { w: size[0] ?? 1400, h: size[1] ?? 900 });
 });
 
 test("4 per page: the 5th goes to page 2 and page 1 keeps its terminals and preview", async () => {

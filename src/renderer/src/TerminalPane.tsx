@@ -4,12 +4,16 @@ import { keyOverride } from "@shared/keys";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import "@xterm/xterm/css/xterm.css";
-import type { PaneKind } from "@shared/types";
+import type { PaneId } from "@shared/types";
 import { claimTerminal, initTerminalBus } from "./terminalBus";
 
 interface Props {
   readonly sessionId: string;
-  readonly pane: PaneKind;
+  readonly pane: PaneId;
+  /** Focus the terminal once attached (a terminal the user just added). */
+  readonly autoFocus?: boolean;
+  /** The shell ended: the owner drops the pane instead of showing "start a new shell". */
+  readonly onExited?: () => void;
   /** A link was clicked: `external` when Cmd/Ctrl was held (SPEC §6). */
   readonly onLink: (url: string, external: boolean) => void;
 }
@@ -22,13 +26,19 @@ const THEME = {
 };
 
 /** One xterm.js terminal attached (through main) to a session pane's tmux session. */
-export function TerminalPane({ sessionId, pane, onLink }: Props) {
+export function TerminalPane({ sessionId, pane, autoFocus, onExited, onLink }: Props) {
   const host = useRef<HTMLDivElement>(null);
   // Latest callback without re-creating the terminal when it changes.
   const linkRef = useRef(onLink);
   useEffect(() => {
     linkRef.current = onLink;
   }, [onLink]);
+  // Only matters at attach time: read it then, never re-create the terminal for it.
+  const focusRef = useRef(autoFocus);
+  const exitedRef = useRef(onExited);
+  useEffect(() => {
+    exitedRef.current = onExited;
+  }, [onExited]);
   const [status, setStatus] = useState<"connecting" | "live" | "exited" | "error">("connecting");
   const [error, setError] = useState("");
   const [generation, setGeneration] = useState(0);
@@ -97,9 +107,13 @@ export function TerminalPane({ sessionId, pane, onLink }: Props) {
       release = claimTerminal(
         res.value,
         (data) => term.write(data),
-        () => setStatus("exited"),
+        () => {
+          setStatus("exited");
+          exitedRef.current?.();
+        },
       );
       setStatus("live");
+      if (focusRef.current) term.focus();
       api.resize(res.value, term.cols, term.rows);
       if (queued) {
         api.write(res.value, queued);
@@ -125,7 +139,7 @@ export function TerminalPane({ sessionId, pane, onLink }: Props) {
   return (
     <div className={`pane pane-${pane}`} data-testid={`pane-${pane}`} data-status={status}>
       <div className="pane-term" ref={host} />
-      {(status === "error" || status === "exited") && (
+      {(status === "error" || (status === "exited" && !onExited)) && (
         <div className="pane-error">
           {status === "error" ? `Couldn't attach: ${error}` : "The shell in this pane exited."}{" "}
           <button type="button" onClick={restart} data-testid="pane-restart">

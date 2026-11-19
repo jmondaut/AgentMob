@@ -61,6 +61,11 @@ track of which one needs attention.
     the agent pane alone (Shell and Preview hidden, one click on their header chips;
     a link clicked in a terminal still opens the preview); a Shell session opens with
     all three
+  - **extra terminals**: the shell area is a row of terminals, each with a title bar.
+    "+" on the Shell bar adds one (a plain shell in the worktree, up to 6, focused);
+    "✕" on its bar kills it and whatever runs in it; `exit` closes it too. For a
+    server next to its client, a frontend next to its backend. They are tmux
+    sessions, so they survive closing the app; End / Remove stop them too.
 - **Focus mode**: one key maximises a tile to the whole grid area, same key restores
   the page as it was. Nothing else is stopped or reloaded meanwhile.
 
@@ -91,7 +96,7 @@ pane is running (Stop is then disabled).
   branch not checked out anywhere; existing worktrees are already in the sidebar
   and are opened from there (or from the dialog's "Already have a folder?" list).
 - Every pane is a tmux session on the `agentmob` socket:
-  `tmux -L agentmob new-session -A -s agentmob-<sessionId>-<agent|shell> -c <worktree>`
+  `tmux -L agentmob new-session -A -s agentmob-<sessionId>-<agent|shell|term-N> -c <worktree>`
   with an AgentMob tmux config (status bar off, prefix that doesn't clash with the
   user's own tmux).
 - Each session gets a dev-server port: `PORT = 3100 + 100 × slot`, exported in both panes.
@@ -137,6 +142,19 @@ Windows/Linux support.
 ## 8. Platform
 macOS on Apple Silicon. Node via nvm. tmux available.
 
+## 9. Licensing
+- AgentMob is **AGPL-3.0-only** (`LICENSE`). Free to use and modify; distributed or
+  hosted modifications must stay open. Dependencies are all MIT-compatible.
+- **No outside code is merged yet.** Issues and feedback only, until the contribution
+  terms are settled (DCO vs CLA; a CLA keeps the option to relicense later, a DCO
+  doesn't). Draft terms: DCO sign-off (`git commit -s`), see `CONTRIBUTING.md`.
+- Integrations, closed-source ones included, are **separate endpoints** AgentMob
+  connects to over a defined protocol (HTTP / socket / stdio / MCP), never code loaded
+  into the AgentMob process (see `CONTRIBUTING.md`).
+- Keep "AgentMob" as a trademark of the owner; forks need another name.
+- Revisit (possibly more permissive) if there is demand; decide DCO vs CLA before the
+  first outside PR is merged.
+
 ## Change log
 - 2026-11-18 — initial spec from the design conversation.
 - 2026-11-18 — user: configurable tiles per page, progressive layout, pages instead of
@@ -156,3 +174,7 @@ macOS on Apple Silicon. Node via nvm. tmux available.
 - 2026-11-19 — user feedback (iter 16): Shift+Enter makes a new line in agents.
 - 2026-11-19 — user (iter 17): configurable agents (settings dialog) and Claude Code
   accounts via CLAUDE_CONFIG_DIR, with per-account status hooks.
+- 2026-11-19 — user: licensing decided: AGPL-3.0-only, DCO for contributions,
+  integrations stay separate endpoints (section 9).
+- 2026-11-19 — user: several terminals per session (extra terminals beside the shell,
+  "+" to add, "✕" to kill); UX chosen by the assistant, see iteration 19.

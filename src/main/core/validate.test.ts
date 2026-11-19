@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseBounds, isAbsolutePath, isTermId, isTermSize, parseCreateSession, parseTerminalOpen, sanitizeStoredState, isPerPage, isOrderIndex, parseRemoveRequest } from "./validate";
+import { parseBounds, isAbsolutePath, isTermId, isTermSize, parseCreateSession, parseTerminalOpen, isExtraNumber, sanitizeStoredState, isPerPage, isOrderIndex, parseRemoveRequest } from "./validate";
 
 describe("parseCreateSession", () => {
   it("accepts both request kinds", () => {
@@ -32,6 +32,15 @@ describe("parseTerminalOpen", () => {
     expect(parseTerminalOpen({ sessionId: "0123456789", pane: "root", cols: 80, rows: 24 }).ok).toBe(false);
     expect(parseTerminalOpen({ sessionId: "0123456789", pane: "shell", cols: 0, rows: 24 }).ok).toBe(false);
     expect(parseTerminalOpen({ sessionId: "0123456789", pane: "shell", cols: 80.5, rows: 24 }).ok).toBe(false);
+  });
+  it("accepts extra terminals term-1…6 only", () => {
+    expect(parseTerminalOpen({ sessionId: "0123456789", pane: "term-2", cols: 80, rows: 24 }).ok).toBe(true);
+    for (const pane of ["term-0", "term-7", "term-", "term-1; rm", "term-01"]) {
+      expect(parseTerminalOpen({ sessionId: "0123456789", pane, cols: 80, rows: 24 }).ok).toBe(false);
+    }
+  });
+  it("isExtraNumber is 1…6 integers", () => {
+    expect([0, 1, 6, 7, 1.5, "1", NaN].map(isExtraNumber)).toEqual([false, true, true, false, false, false, false]);
   });
 });
 

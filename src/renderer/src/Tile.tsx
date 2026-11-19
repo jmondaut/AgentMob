@@ -6,6 +6,7 @@ import { DRAG_MIME } from "./drag";
 import { PreviewPane, type LinkRequest } from "./PreviewPane";
 import { Split } from "./Split";
 import { TerminalPane } from "./TerminalPane";
+import { TerminalStrip } from "./TerminalStrip";
 
 interface Props {
   readonly session: Session;
@@ -60,7 +61,7 @@ export function Tile({ session, agents, status, seen, maximized, onFocus, onTogg
       collapseSecond={shellCollapsed}
       testId="split-terminals"
       first={<TerminalPane sessionId={session.id} pane="agent" onLink={onLink} />}
-      second={<TerminalPane sessionId={session.id} pane="shell" onLink={onLink} />}
+      second={<TerminalStrip sessionId={session.id} onLink={onLink} onError={setError} />}
     />
   );
 

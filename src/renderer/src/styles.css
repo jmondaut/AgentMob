@@ -49,6 +49,10 @@ button { font: inherit; color: inherit; }
 .sidebar-notice { color: var(--danger); font-size: 12px; }
 .repo { margin-top: 14px; }
 .repo-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.repo-toggle { display: inline-flex; align-items: center; gap: 6px; min-width: 0; padding: 0; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; text-align: left; }
+.repo-toggle:hover .repo-chevron { color: var(--text, inherit); }
+.repo-chevron { color: var(--muted); width: 10px; flex-shrink: 0; font-size: 10px; }
+.repo-summary { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 11px; font-weight: 400; }
 .repo-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .link-button { background: none; border: none; color: var(--accent); cursor: pointer; padding: 0; white-space: nowrap; }
 .session-row {
@@ -142,7 +146,8 @@ button { font: inherit; color: inherit; }
 }
 .tile-header .status-dot { margin-right: -2px; }
 .tile-title { flex: 1 1 150px; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
-.tile-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; margin-left: auto; }
+.tile-actions { display: flex; align-items: center; gap: 4px; flex: 0 1 auto; min-width: 0; max-width: 100%; margin-left: auto; }
+.tile-actions > :not(.tile-presets) { flex-shrink: 0; } /* Shell / Preview / maximise / port always stay reachable */
 .tile-sep { width: 1px; height: 14px; background: var(--border); margin: 0 2px; }
 .chip {
   background: var(--panel-2);
@@ -480,7 +485,7 @@ button { font: inherit; color: inherit; }
 .status-waiting.status-seen { animation: none; }
 
 /* Iteration 17: configurable agents */
-.tile-presets { display: inline-flex; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.tile-presets { display: inline-flex; gap: 4px; flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; } /* too many agents for a narrow tile: this strip scrolls, the rest of the header doesn't move */
 .chip-preset { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 0; }
 .statusbar-button { background: none; border: 1px solid var(--border); border-radius: 4px; color: var(--muted); font-size: 11px; padding: 1px 8px; cursor: pointer; margin-left: 12px; }
 .statusbar-button:hover { color: var(--text); border-color: var(--muted); }
@@ -494,8 +499,19 @@ button { font: inherit; color: inherit; }
 .agent-row input { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: 4px; padding: 4px 6px; min-width: 0; }
 .agent-row input:focus { border-color: var(--accent); outline: none; }
 .agent-builtin { color: var(--muted); font-size: 11px; }
-.agent-account { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; font-size: 12px; }
+.agent-account { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 12px; }
 .agent-folder { display: flex; align-items: center; gap: 6px; color: var(--muted); flex: 1; }
 .agent-folder input { flex: 1; }
 .agent-hook-ok { color: #3fb950; white-space: nowrap; }
 .agents-add { display: flex; gap: 16px; }
+
+/* Iteration 19: extra terminals next to the shell */
+.term-strip { display: flex; flex-direction: row; min-width: 0; min-height: 0; overflow-x: auto; }
+.term-col { display: flex; flex-direction: column; flex: 1 1 0; min-width: 160px; min-height: 0; }
+.term-col + .term-col { border-left: 1px solid var(--border); }
+.term-col > .pane { flex: 1; }
+.term-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex: 0 0 auto; padding: 1px 6px 1px 8px; background: var(--panel); border-bottom: 1px solid var(--border); font-size: 11px; color: var(--muted); }
+.term-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.term-btn { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 13px; line-height: 16px; padding: 0 4px; border-radius: 3px; }
+.term-btn:hover:not(:disabled) { color: var(--text); background: var(--panel-2); }
+.term-btn:disabled { opacity: 0.4; cursor: default; }

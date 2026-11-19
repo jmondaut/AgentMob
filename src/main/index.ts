@@ -10,6 +10,7 @@ import { APP_VERSION_ARG, type Result } from "@shared/types";
 import { devAppIcon } from "./appIcon";
 import { DiffService } from "./diffService";
 import { HistoryService } from "./historyService";
+import { Accounts } from "./accounts";
 import { defaultClaudeSettingsPath, HookInstaller } from "./hookInstaller";
 import { IPC } from "@shared/ipc";
 import { registerIpc } from "./ipc";
@@ -19,6 +20,7 @@ import { StatusServer } from "./statusServer";
 import { StatusTracker } from "./statusTracker";
 import { Store } from "./store";
 import { Terminals } from "./terminals";
+import { Extras } from "./extras";
 import { TmuxHost } from "./tmuxHost";
 
 // Dev/test-only overrides. A packaged app ignores them, so an env var can never
@@ -151,6 +153,7 @@ void app.whenReady().then(async () => {
   const panes = { paneCommand, statusUrl: () => statusServer.url };
   const sessions = new Sessions({ store: new Store(userData, homeDir), tmux, panes, presetOverrides, testMode, home: homeDir });
   const terminals = new Terminals(tmux, panes);
+  const extras = new Extras(tmux, panes);
   tracker = new StatusTracker(tmux, () => sessions.state().sessions, { pollMs: statusPollMs, quietMs }, () => sessions.state().agents);
   const diff = new DiffService(sessions, (id, summary) => {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(IPC.diffChanged, id, summary);
@@ -162,7 +165,7 @@ void app.whenReady().then(async () => {
     },
     externalOpenLog,
   );
-  const removal = new Removal(sessions, tmux, previews, userData);
+  const removal = new Removal(sessions, tmux, extras, previews, userData);
   // A Claude agent with an account folder gets that folder's settings.json (SPEC §2).
   const hooksFor = (agentId?: string): Result<HookInstaller> => {
     if (agentId === undefined) return { ok: true, value: defaultHooks };
@@ -170,7 +173,8 @@ void app.whenReady().then(async () => {
     if (!agent || agent.kind !== "claude") return { ok: false, error: "not a Claude Code agent" };
     return { ok: true, value: agent.claudeConfigDir ? new HookInstaller(userData, join(agent.claudeConfigDir, "settings.json")) : defaultHooks };
   };
-  registerIpc({ getWindow: () => mainWindow, rendererEntryUrl, sessions, terminals, status: tracker, hooksFor, home: homeDir, diff, history: new HistoryService(), preview: previews, removal });
+  const accounts = new Accounts({ agent: (id) => sessions.agent(id), home: homeDir, testMode });
+  registerIpc({ getWindow: () => mainWindow, rendererEntryUrl, sessions, terminals, extras, status: tracker, accounts, hooksFor, home: homeDir, diff, history: new HistoryService(), preview: previews, removal });
   tracker.start();
   void sessions.sync();
   const timer = setInterval(() => void sessions.sync(), refreshMs);

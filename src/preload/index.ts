@@ -44,6 +44,11 @@ const api: AgentmobApi = {
     removalCheck: (sessionId) => ipcRenderer.invoke(IPC.sessionsRemovalCheck, sessionId),
     remove: (req) => ipcRenderer.invoke(IPC.sessionsRemove, req),
   }),
+  extras: Object.freeze({
+    list: (sessionId) => ipcRenderer.invoke(IPC.extrasList, sessionId),
+    add: (sessionId) => ipcRenderer.invoke(IPC.extrasAdd, sessionId),
+    kill: (sessionId, n) => ipcRenderer.invoke(IPC.extrasKill, sessionId, n),
+  }),
   layout: Object.freeze({
     setPerPage: (perPage) => ipcRenderer.invoke(IPC.layoutSetPerPage, perPage),
   }),
@@ -54,6 +59,12 @@ const api: AgentmobApi = {
   hooks: Object.freeze({
     status: (agentId?: string) => ipcRenderer.invoke(IPC.hooksStatus, agentId),
     install: (agentId?: string) => ipcRenderer.invoke(IPC.hooksInstall, agentId),
+  }),
+  accounts: Object.freeze({
+    status: (agentId) => ipcRenderer.invoke(IPC.accountsStatus, agentId),
+    login: (agentId) => ipcRenderer.invoke(IPC.accountsLogin, agentId),
+    cancelLogin: (agentId) => ipcRenderer.invoke(IPC.accountsCancelLogin, agentId),
+    logout: (agentId) => ipcRenderer.invoke(IPC.accountsLogout, agentId),
   }),
   agents: Object.freeze({
     save: (agents) => ipcRenderer.invoke(IPC.agentsSave, agents),

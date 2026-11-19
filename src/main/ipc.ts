@@ -11,14 +11,16 @@ import { isAppUrl } from "./core/navigation";
 import { initPrompt, isUnsafeInitRoot } from "./core/repoInit";
 import { repoRemovalPrompt } from "./core/repoRemoval";
 import { repoState } from "./git";
-import { parseBounds, isAbsolutePath, isSessionId, isTermId, isTermSize, parseCreateSession, parseTerminalOpen, isPerPage, isOrderIndex, parseRemoveRequest } from "./core/validate";
+import { parseBounds, isAbsolutePath, isSessionId, isTermId, isTermSize, isExtraNumber, parseCreateSession, parseTerminalOpen, isPerPage, isOrderIndex, parseRemoveRequest } from "./core/validate";
 import { accountFolderKind, isAgentId } from "./core/presets";
 import type { DiffService } from "./diffService";
 import type { HistoryService } from "./historyService";
 import { isCommitHash } from "./core/history";
 import type { PreviewManager } from "./previewManager";
+import type { Accounts } from "./accounts";
 import type { HookInstaller } from "./hookInstaller";
 import { isSafeRelativePath } from "./core/diff";
+import type { Extras } from "./extras";
 import type { Removal } from "./removal";
 import type { Sessions } from "./sessions";
 import type { StatusTracker } from "./statusTracker";
@@ -29,8 +31,10 @@ interface Deps {
   readonly rendererEntryUrl: string;
   readonly sessions: Sessions;
   readonly terminals: Terminals;
+  readonly extras: Extras;
   readonly status: StatusTracker;
   /** The status-hook installer for a Claude agent's account (no id: the default account). */
+  readonly accounts: Accounts;
   readonly hooksFor: (agentId?: string) => Result<HookInstaller>;
   /** The home folder: Claude account folders must resolve inside it. */
   readonly home: string;
@@ -52,7 +56,7 @@ const lstatExists = (p: string): boolean => {
 };
 
 export function registerIpc(deps: Deps): void {
-  const { sessions, terminals, status, hooksFor, diff, history, preview, removal } = deps;
+  const { sessions, terminals, extras, status, accounts, hooksFor, diff, history, preview, removal } = deps;
 
   const trusted = (e: IpcMainEvent | IpcMainInvokeEvent): boolean => {
     const win = deps.getWindow();
@@ -185,6 +189,39 @@ export function registerIpc(deps: Deps): void {
   handle(IPC.sessionsLaunch, (_e, id, agent) =>
     isSessionId(id) && isAgentId(agent) ? sessions.launch(id, agent) : fail("bad request"),
   );
+
+  // Extra terminals: more shells in the session's worktree (SPEC §3).
+  handle(IPC.extrasList, async (_e, id) => (isSessionId(id) && sessions.get(id) ? { ok: true, value: await extras.list(id) } : fail("unknown session")));
+  handle(IPC.extrasAdd, (_e, id) => {
+    const session = isSessionId(id) ? sessions.get(id) : undefined;
+    return session ? extras.add(session) : fail("unknown session");
+  });
+  handle(IPC.extrasKill, async (_e, id, n) => {
+    if (!isSessionId(id) || !isExtraNumber(n)) return fail("bad request");
+    if (!sessions.get(id)) return fail("unknown session");
+    await extras.kill(id, n);
+    return { ok: true, value: null };
+  });
+
+  // Claude Code sign-in per account: main resolves the folder from the agent id.
+  handle(IPC.accountsStatus, (_e, id) => (isAgentId(id) ? accounts.status(id) : fail("bad request")));
+  handle(IPC.accountsLogin, (_e, id) => (isAgentId(id) ? accounts.login(id) : fail("bad request")));
+  handle(IPC.accountsCancelLogin, (_e, id) => (isAgentId(id) ? accounts.cancelLogin(id) : fail("bad request")));
+  handle(IPC.accountsLogout, async (_e, id) => {
+    const win = deps.getWindow();
+    if (!isAgentId(id)) return fail("bad request");
+    const agent = sessions.agent(id);
+    if (!win || !agent) return null;
+    const { response } = await showMessageBox(win, {
+      type: "question",
+      buttons: ["Sign out", "Cancel"],
+      defaultId: 1,
+      cancelId: 1,
+      message: `Sign out of “${agent.name}”?`,
+      detail: `Runs “claude auth logout” for ${agent.claudeConfigDir ?? "the default account"}. Sessions already running with it keep working until they next need the login.`,
+    });
+    return response === 0 ? accounts.logout(id) : null;
+  });
 
   handle(IPC.agentsSave, (_e, list) => sessions.saveAgents(list));
 

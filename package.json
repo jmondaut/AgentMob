@@ -2,6 +2,7 @@
   "name": "agentmob",
   "version": "0.0.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "description": "Run several coding-agent CLIs side by side, each in its own git worktree.",
   "main": "./out/main/index.js",
   "scripts": {

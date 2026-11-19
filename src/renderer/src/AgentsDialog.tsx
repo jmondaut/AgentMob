@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import type { AgentConfig, HookInstallStatus } from "@shared/types";
+import type { AccountAuth, AgentConfig, HookInstallStatus } from "@shared/types";
 import { newAgentId } from "@shared/agents";
 
 interface Props {
@@ -73,7 +73,7 @@ export function AgentsDialog({ agents, onClose }: Props) {
         <p className="dialog-text">
           Starting an agent types its command into the session's agent pane. A <strong>Claude Code account</strong> has its own
           folder (<code>CLAUDE_CONFIG_DIR</code>) with its own login, settings, history and MCP servers — e.g. one for work and
-          one for personal use. Its first session asks you to sign in.
+          one for personal use. Sign in from here and the login is saved in that folder.
         </p>
 
         <div className="agents-list">
@@ -124,7 +124,14 @@ export function AgentsDialog({ agents, onClose }: Props) {
                         data-testid="agent-folder"
                       />
                     </label>
-                    {savedAsIs ? <HookStatus agentId={r.id} /> : <span className="muted">Save, then set up its status hook here.</span>}
+                    {savedAsIs ? (
+                      <>
+                        <SignIn agentId={r.id} />
+                        <HookStatus agentId={r.id} />
+                      </>
+                    ) : (
+                      <span className="muted">Save, then sign in and set up its status hook here.</span>
+                    )}
                   </div>
                 )}
               </div>
@@ -193,5 +200,74 @@ function HookStatus({ agentId }: { readonly agentId: string }) {
     <button type="button" className="link-button" onClick={() => void install()} title={status.settingsPath} data-testid="agent-hook" data-installed="false">
       Install status hook…
     </button>
+  );
+}
+
+/** "Signed in as …" with Sign out, or a Sign in button, for one Claude Code account. */
+function SignIn({ agentId }: { readonly agentId: string }) {
+  const [auth, setAuth] = useState<AccountAuth | null>(null);
+  const [signingIn, setSigningIn] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let live = true;
+    // A main process started before this feature has no `accounts` API: say so, don't hang.
+    const api = window.agentmob.accounts as typeof window.agentmob.accounts | undefined;
+    void (api ? api.status(agentId) : Promise.reject(new Error("Restart AgentMob to enable sign-in."))).then(
+      (res) => {
+        if (!live) return;
+        if (res.ok) setAuth(res.value);
+        else setError(res.error);
+      },
+      (e: unknown) => live && setError(e instanceof Error ? e.message : String(e)),
+    );
+    return () => {
+      live = false;
+      void api?.cancelLogin(agentId);
+    };
+  }, [agentId]);
+
+  const login = async () => {
+    setError("");
+    setSigningIn(true);
+    const res = await window.agentmob.accounts.login(agentId);
+    setSigningIn(false);
+    if (res.ok) setAuth(res.value);
+    else setError(res.error);
+  };
+  const logout = async () => {
+    setError("");
+    const res = await window.agentmob.accounts.logout(agentId);
+    if (!res) return; // declined
+    if (res.ok) setAuth(res.value);
+    else setError(res.error);
+  };
+
+  if (signingIn)
+    return (
+      <span className="muted" data-testid="agent-signin" data-state="signing-in">
+        Finish signing in in your browser…{" "}
+        <button type="button" className="link-button" onClick={() => void window.agentmob.accounts.cancelLogin(agentId)} data-testid="agent-signin-cancel">
+          Cancel
+        </button>
+      </span>
+    );
+  return (
+    <span className="agent-signin" data-testid="agent-signin" data-state={auth ? (auth.loggedIn ? "signed-in" : "signed-out") : "loading"}>
+      {!auth ? (
+        error ? null : <span className="muted">…</span>
+      ) : auth.loggedIn ? (
+        <>
+          <span className="agent-hook-ok">✓ Signed in{auth.email ? ` as ${auth.email}` : ""}</span>{" "}
+          <button type="button" className="link-button" onClick={() => void logout()} data-testid="agent-signout">
+            Sign out…
+          </button>
+        </>
+      ) : (
+        <button type="button" className="link-button" onClick={() => void login()} data-testid="agent-login">
+          Sign in…
+        </button>
+      )}
+      {error && <span className="dialog-error"> {error}</span>}
+    </span>
   );
 }

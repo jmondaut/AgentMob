@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { branchNameError, branchSlug, nextFreeSlot, sessionIdFor, tmuxSessionName, worktreePathFor } from "./sessions";
+import { branchNameError, branchSlug, extraNumber, extraNumbers, extraPane, nextExtraNumber, nextFreeSlot, sessionIdFor, tmuxSessionName, worktreePathFor } from "./sessions";
 
 describe("sessionIdFor", () => {
   it("is stable, 10 hex chars, and ignores a trailing slash", () => {
@@ -46,5 +46,27 @@ describe("tmuxSessionName", () => {
   it("follows SPEC §5", () => {
     expect(tmuxSessionName("abc123", "agent")).toBe("agentmob-abc123-agent");
     expect(tmuxSessionName("abc123", "shell")).toBe("agentmob-abc123-shell");
+  });
+});
+
+describe("extra terminals", () => {
+  it("name their tmux session after the session and number", () => {
+    expect(tmuxSessionName("abc123", extraPane(2))).toBe("agentmob-abc123-term-2");
+  });
+  it("accept only term-1 … term-6", () => {
+    expect(extraNumber("term-1")).toBe(1);
+    expect(extraNumber("term-6")).toBe(6);
+    for (const bad of ["term-0", "term-7", "term-01", "term-", "term-1x", "shell", "term--1", "term-10"]) expect(extraNumber(bad)).toBeNull();
+  });
+  it("are found among tmux sessions of that session only, ascending", () => {
+    const names = ["agentmob-aaa-agent", "agentmob-aaa-term-3", "agentmob-aaa-term-1", "agentmob-bbb-term-2", "agentmob-aaa-term-9", "other-aaa-term-2"];
+    expect(extraNumbers(names, "aaa")).toEqual([1, 3]);
+    expect(extraNumbers(names, "bbb")).toEqual([2]);
+    expect(extraNumbers([], "aaa")).toEqual([]);
+  });
+  it("take the lowest free number, null when full", () => {
+    expect(nextExtraNumber([])).toBe(1);
+    expect(nextExtraNumber([1, 3])).toBe(2);
+    expect(nextExtraNumber([1, 2, 3, 4, 5, 6])).toBeNull();
   });
 });

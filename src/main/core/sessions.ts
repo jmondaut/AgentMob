@@ -1,7 +1,7 @@
 // Pure session helpers: stable ids, slot allocation, branch names, worktree paths.
 import { createHash } from "node:crypto";
 import { basename, dirname, join } from "node:path";
-import type { PaneKind } from "@shared/types";
+import { MAX_EXTRA_TERMINALS, type ExtraPane, type PaneId } from "@shared/types";
 
 /** Stable id for a worktree path, so discovered worktrees map to stored sessions. */
 export function sessionIdFor(worktreePath: string): string {
@@ -45,7 +45,36 @@ export function worktreePathFor(repoPath: string, branch: string): string {
   return join(dirname(repo), `${basename(repo)}-worktrees`, branchSlug(branch));
 }
 
-/** tmux session name for a pane: `agentmob-<sessionId>-<agent|shell>` (SPEC §5). */
-export function tmuxSessionName(sessionId: string, pane: PaneKind): string {
+/** tmux session name for a pane: `agentmob-<sessionId>-<agent|shell|term-N>` (SPEC §5). */
+export function tmuxSessionName(sessionId: string, pane: PaneId): string {
   return `agentmob-${sessionId}-${pane}`;
+}
+
+export function extraPane(n: number): ExtraPane {
+  return `term-${n}`;
+}
+
+/** `term-3` → 3; anything else (including `term-0`, `term-07`, `term-99`) → null. */
+export function extraNumber(pane: string): number | null {
+  const m = /^term-([1-9]\d?)$/.exec(pane);
+  const n = m ? Number(m[1]) : NaN;
+  return n >= 1 && n <= MAX_EXTRA_TERMINALS ? n : null;
+}
+
+/** Numbers of a session's extra terminals among tmux session names, ascending. */
+export function extraNumbers(sessionNames: Iterable<string>, sessionId: string): number[] {
+  const prefix = `agentmob-${sessionId}-`;
+  const out: number[] = [];
+  for (const name of sessionNames) {
+    if (!name.startsWith(prefix)) continue;
+    const n = extraNumber(name.slice(prefix.length));
+    if (n !== null) out.push(n);
+  }
+  return out.sort((a, b) => a - b);
+}
+
+/** Lowest unused extra-terminal number, or null when all are taken. */
+export function nextExtraNumber(used: readonly number[]): number | null {
+  for (let n = 1; n <= MAX_EXTRA_TERMINALS; n++) if (!used.includes(n)) return n;
+  return null;
 }

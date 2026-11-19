@@ -121,6 +121,25 @@ test("the account's status hook is installed in its own folder, after consent", 
   await page.keyboard.press("Escape");
 });
 
+test("an account signs in from the dialog, saved in its own folder, and signs out again", async () => {
+  const { app, page } = ctx;
+  await page.getByTestId("open-agents").click();
+  const row = agentRow(page, "claude-work");
+  const signin = row.getByTestId("agent-signin");
+  await expect(signin).toHaveAttribute("data-state", "signed-out");
+  await row.getByTestId("agent-login").click();
+  await expect(signin).toHaveAttribute("data-state", "signed-in");
+  await expect(signin).toContainText("test@example.com");
+  expect(statSync(join(home, ".claude-work", ".credentials.json")).isFile()).toBe(true);
+  // Another account stays signed out.
+  await expect(agentRow(page, "claude").getByTestId("agent-signin")).toHaveAttribute("data-state", "signed-out");
+  await page.screenshot({ path: join(SCREENS, "agents-signin.png") });
+  await answerMessageBox(app, 0);
+  await row.getByTestId("agent-signout").click();
+  await expect(signin).toHaveAttribute("data-state", "signed-out");
+  await page.keyboard.press("Escape");
+});
+
 test("a session with the account starts Claude with CLAUDE_CONFIG_DIR, and its hook drives the status", async () => {
   const { page } = ctx;
   await create(page, "feat/work", "claude-work");
@@ -183,4 +202,23 @@ test("hook install warns about a folder that isn't Claude Code's, and refuses on
   } finally {
     rmSync(outside, { recursive: true, force: true });
   }
+});
+
+test("a repo folds and unfolds in the sidebar, and stays folded after a reload", async () => {
+  const { page } = ctx;
+  const repo = page.locator("[data-testid=repo][data-repo=demo]");
+  const rows = repo.locator("[data-testid=session-row]");
+  await expect(repo).toHaveAttribute("data-collapsed", "false");
+  const count = await rows.count();
+  expect(count).toBeGreaterThan(0);
+  await repo.getByTestId("repo-toggle").click();
+  await expect(repo).toHaveAttribute("data-collapsed", "true");
+  await expect(rows).toHaveCount(0);
+  await expect(repo.getByTestId("repo-summary")).toContainText(String(count));
+  await expect(repo.getByTestId("new-session")).toBeVisible(); // + Session stays reachable
+  await page.screenshot({ path: join(SCREENS, "sidebar-collapsed.png") });
+  await page.reload();
+  await expect(repo).toHaveAttribute("data-collapsed", "true");
+  await repo.getByTestId("repo-toggle").click();
+  await expect(rows).toHaveCount(count);
 });
