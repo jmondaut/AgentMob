@@ -4,8 +4,9 @@ import { app, BrowserWindow, type WebContents } from "electron";
 import { isAppUrl } from "./core/navigation";
 import { isPreviewNavigationAllowed, isPreviewSubframeAllowed } from "./core/url";
 import { PreviewManager } from "./previewManager";
-import { parsePresetOverrides, withTestFallbacks } from "./core/presets";
-import { APP_VERSION_ARG } from "@shared/types";
+import { parsePresetOverrides } from "./core/presets";
+import { homedir } from "node:os";
+import { APP_VERSION_ARG, type Result } from "@shared/types";
 import { devAppIcon } from "./appIcon";
 import { DiffService } from "./diffService";
 import { HistoryService } from "./historyService";
@@ -39,10 +40,11 @@ const paneCommand = devOverrides && process.env.AGENTMOB_SHELL
   : undefined;
 
 // Preset command overrides for e2e, so tests never start a real agent CLI.
+const presetOverrides = devOverrides ? parsePresetOverrides(process.env.AGENTMOB_PRESET_COMMANDS) : {};
 // Under e2e (its own tmux socket) a real agent CLI is never started (CLAUDE.md › How we work).
-const presetOverrides = devOverrides
-  ? withTestFallbacks(parsePresetOverrides(process.env.AGENTMOB_PRESET_COMMANDS), !!process.env.AGENTMOB_TMUX_SOCKET)
-  : {};
+const testMode = devOverrides && !!process.env.AGENTMOB_TMUX_SOCKET;
+// Where Claude account folders may live: the home folder (a temp one in e2e).
+const homeDir = (devOverrides && process.env.AGENTMOB_HOME_DIR) || homedir();
 
 // How often worktrees are re-listed (SPEC §5: periodically and on focus).
 const refreshMs = (() => {
@@ -141,15 +143,15 @@ void app.whenReady().then(async () => {
   const userData = app.getPath("userData");
   const tmux = new TmuxHost(userData, devOverrides ? process.env.AGENTMOB_TMUX_SOCKET : undefined);
   await tmux.reloadConfigIfRunning();
-  const hooks = new HookInstaller(userData, claudeSettingsPath);
-  hooks.writeScript();
+  const defaultHooks = new HookInstaller(userData, claudeSettingsPath);
+  defaultHooks.writeScript();
   let tracker: StatusTracker | null = null;
   const statusServer = new StatusServer(userData, (id, state) => tracker?.hookUpdate(id, state) ?? false);
   await statusServer.start();
   const panes = { paneCommand, statusUrl: () => statusServer.url };
-  const sessions = new Sessions({ store: new Store(userData), tmux, panes, presetOverrides });
+  const sessions = new Sessions({ store: new Store(userData, homeDir), tmux, panes, presetOverrides, testMode, home: homeDir });
   const terminals = new Terminals(tmux, panes);
-  tracker = new StatusTracker(tmux, () => sessions.state().sessions, { pollMs: statusPollMs, quietMs });
+  tracker = new StatusTracker(tmux, () => sessions.state().sessions, { pollMs: statusPollMs, quietMs }, () => sessions.state().agents);
   const diff = new DiffService(sessions, (id, summary) => {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(IPC.diffChanged, id, summary);
   });
@@ -161,7 +163,14 @@ void app.whenReady().then(async () => {
     externalOpenLog,
   );
   const removal = new Removal(sessions, tmux, previews, userData);
-  registerIpc({ getWindow: () => mainWindow, rendererEntryUrl, sessions, terminals, status: tracker, hooks, diff, history: new HistoryService(), preview: previews, removal });
+  // A Claude agent with an account folder gets that folder's settings.json (SPEC §2).
+  const hooksFor = (agentId?: string): Result<HookInstaller> => {
+    if (agentId === undefined) return { ok: true, value: defaultHooks };
+    const agent = sessions.agent(agentId);
+    if (!agent || agent.kind !== "claude") return { ok: false, error: "not a Claude Code agent" };
+    return { ok: true, value: agent.claudeConfigDir ? new HookInstaller(userData, join(agent.claudeConfigDir, "settings.json")) : defaultHooks };
+  };
+  registerIpc({ getWindow: () => mainWindow, rendererEntryUrl, sessions, terminals, status: tracker, hooksFor, home: homeDir, diff, history: new HistoryService(), preview: previews, removal });
   tracker.start();
   void sessions.sync();
   const timer = setInterval(() => void sessions.sync(), refreshMs);

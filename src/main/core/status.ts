@@ -1,7 +1,7 @@
 // Agent status (SPEC §4): busy · waiting (needs input) · idle · unknown.
 // Two sources: Claude Code hooks posting to the status server, and a heuristic
 // over pane output for CLIs without hooks. No LLM classification.
-import type { AgentKind, AgentStatus } from "@shared/types";
+import type { AgentStatus } from "@shared/types";
 
 /** Claude Code hook event → state (SPEC §4). */
 export const HOOK_EVENT_STATES = {
@@ -83,8 +83,8 @@ export function withLiveness(status: AgentStatus, agentUp: boolean, shellUp: boo
 }
 
 /** Which source decides a session's state. */
-export function effectiveStatus(agent: AgentKind, hook: AgentStatus | null, heuristic: AgentStatus): AgentStatus {
-  if (agent === "shell") return "unknown";
-  if (agent === "claude" && hook) return hook;
+export function effectiveStatus(kind: "shell" | "claude" | "other", hook: AgentStatus | null, heuristic: AgentStatus): AgentStatus {
+  if (kind === "shell") return "unknown";
+  if (kind === "claude" && hook) return hook;
   return heuristic;
 }

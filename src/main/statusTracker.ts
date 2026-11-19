@@ -1,7 +1,8 @@
 // Per-session status: hook updates (Claude Code) + a heuristic over each agent
 // pane's screen for other CLIs (SPEC §4). Emits the whole map when anything changes.
 import { createHash } from "node:crypto";
-import type { AgentStatus, Session, StatusMap } from "@shared/types";
+import type { AgentConfig, AgentStatus, Session, StatusMap } from "@shared/types";
+import { findAgent, SHELL_AGENT } from "@shared/agents";
 import { classifyHeuristic, effectiveStatus, withLiveness } from "./core/status";
 import { tmuxSessionName } from "./core/sessions";
 import type { TmuxHost } from "./tmuxHost";
@@ -31,6 +32,8 @@ export class StatusTracker {
     private readonly tmux: TmuxHost,
     private readonly sessions: () => readonly Session[],
     private readonly opts: TrackerOptions,
+    /** Configured agents: Claude Code ones (any account) report through the hook. */
+    private readonly agents: () => readonly AgentConfig[] = () => [],
   ) {
     this.now = opts.now ?? Date.now;
   }
@@ -73,7 +76,7 @@ export class StatusTracker {
       for (const s of sessions) {
         const name = tmuxSessionName(s.id, "agent");
         let heuristic: AgentStatus = "unknown";
-        if (s.agent !== "shell" && running.has(name)) {
+        if (s.agent !== SHELL_AGENT && running.has(name)) {
           const screen = await this.tmux.captureScreen(name);
           const hash = createHash("sha1").update(screen).digest("hex");
           const prev = this.seen.get(s.id);
@@ -90,7 +93,8 @@ export class StatusTracker {
         const shellUp = running.has(tmuxSessionName(s.id, "shell"));
         // A stopped session forgets its last hook state: it's stale once the panes are gone.
         if (!agentUp && !shellUp) this.hook.delete(s.id);
-        next[s.id] = withLiveness(effectiveStatus(s.agent, this.hook.get(s.id) ?? null, heuristic), agentUp, shellUp);
+        const kind = s.agent === SHELL_AGENT ? "shell" : (findAgent(this.agents(), s.agent)?.kind ?? "other");
+        next[s.id] = withLiveness(effectiveStatus(kind, this.hook.get(s.id) ?? null, heuristic), agentUp, shellUp);
       }
       const ids = new Set(sessions.map((s) => s.id));
       for (const id of this.seen.keys()) if (!ids.has(id)) this.seen.delete(id);

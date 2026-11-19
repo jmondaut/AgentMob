@@ -21,6 +21,7 @@ export const IPC = {
   statusChanged: "status:changed",
   hooksStatus: "hooks:status",
   hooksInstall: "hooks:install",
+  agentsSave: "agents:save",
   diffWatch: "diff:watch",
   diffUnwatch: "diff:unwatch",
   diffFile: "diff:file",

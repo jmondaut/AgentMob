@@ -3,8 +3,9 @@
 import { existsSync, realpathSync, rmSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
-import type { AppState, BranchInfo, CreateSessionRequest, LaunchableAgent, Repo, Result, Session } from "@shared/types";
-import { presetCommand } from "./core/presets";
+import type { AgentConfig, AppState, BranchInfo, CreateSessionRequest, Repo, Result, Session } from "@shared/types";
+import { findAgent, SHELL_AGENT } from "@shared/agents";
+import { launchCommand, parseAgentList } from "./core/presets";
 import { isShellCommand } from "./core/tmux";
 import { branchNameError, sessionIdFor, worktreePathFor } from "./core/sessions";
 import { setVisibility, syncSessions, type DiscoveredRepo } from "./core/sync";
@@ -24,8 +25,12 @@ export interface SessionsDeps {
   readonly store: Store;
   readonly tmux: TmuxHost;
   readonly panes: PaneOptions;
-  /** Preset command overrides (dev/test only). */
-  readonly presetOverrides: Partial<Record<LaunchableAgent, string>>;
+  /** Preset command overrides by agent id (dev/test only). */
+  readonly presetOverrides: Readonly<Record<string, string>>;
+  /** e2e: commands are always replaced, a real agent CLI never starts. */
+  readonly testMode?: boolean;
+  /** Where Claude account folders may live (the home folder). */
+  readonly home: string;
   readonly now?: () => number;
 }
 
@@ -149,6 +154,7 @@ export class Sessions {
   /** Creates (new branch) or adopts (existing worktree) a session and shows it. */
   async create(req: CreateSessionRequest): Promise<Result<Session>> {
     if (!this.knownRepo(req.repoPath)) return fail("unknown repo — add it first");
+    if (req.agent !== SHELL_AGENT && !findAgent(this.state().agents, req.agent)) return fail("unknown agent — check the Agents settings");
     try {
       let worktreePath: string;
       if (req.kind === "new-branch" || req.kind === "existing-branch") {
@@ -212,6 +218,18 @@ export class Sessions {
     return ok(null);
   }
 
+  /** Replaces the agent list (Agents dialog). Sessions keep their agent id, even a removed one. */
+  saveAgents(raw: unknown): Result<null> {
+    const parsed = parseAgentList(raw, this.deps.home);
+    if (!parsed.ok) return parsed;
+    this.commit((s) => ({ ...s, agents: parsed.value }));
+    return ok(null);
+  }
+
+  agent(id: string): AgentConfig | undefined {
+    return findAgent(this.state().agents, id);
+  }
+
   setPerPage(perPage: number): Result<null> {
     if (this.deps.store.get().layout.perPage === perPage) return ok(null);
     this.commit((s) => ({ ...s, layout: { ...s.layout, perPage } }));
@@ -223,17 +241,19 @@ export class Sessions {
   }
 
   /** Preset: types the agent's command into the agent pane (creating it if needed). */
-  async launch(id: string, agent: LaunchableAgent): Promise<Result<null>> {
+  async launch(id: string, agentId: string): Promise<Result<null>> {
     const session = this.get(id);
     if (!session) return fail("unknown session");
+    const agent = findAgent(this.state().agents, agentId);
+    if (!agent) return fail("unknown agent — check the Agents settings");
     try {
       const spec = paneSpec(session, "agent", this.deps.panes);
       await this.deps.tmux.ensureSession(spec);
       // Only type into a shell prompt — never into an agent or editor already running.
       const running = await this.deps.tmux.paneCommand(spec.sessionName);
       if (!isShellCommand(running)) return fail(`"${running}" is already running in the agent pane`);
-      await this.deps.tmux.sendKeys(spec.sessionName, presetCommand(agent, this.deps.presetOverrides));
-      this.commit((s) => ({ ...s, sessions: s.sessions.map((x) => (x.id === id ? { ...x, agent } : x)) }));
+      await this.deps.tmux.sendKeys(spec.sessionName, launchCommand(agent, this.deps.presetOverrides, this.deps.testMode === true));
+      this.commit((s) => ({ ...s, sessions: s.sessions.map((x) => (x.id === id ? { ...x, agent: agent.id } : x)) }));
       return ok(null);
     } catch (e) {
       return fail(message(e));

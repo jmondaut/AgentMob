@@ -17,7 +17,8 @@ describe("parseCreateSession", () => {
       null, "x", [], {},
       { kind: "new-branch", repoPath: "rel", branch: "a", agent: "claude" },
       { kind: "new-branch", repoPath: "/r", branch: 1, agent: "claude" },
-      { kind: "new-branch", repoPath: "/r", branch: "a", agent: "vim" },
+      { kind: "new-branch", repoPath: "/r", branch: "a", agent: "Not An Id" },
+      { kind: "new-branch", repoPath: "/r", branch: "a", agent: "../x" },
       { kind: "existing", repoPath: "/r", worktreePath: "w", agent: "claude" },
       { kind: "delete", repoPath: "/r", agent: "claude" },
     ]) expect(parseCreateSession(bad).ok, JSON.stringify(bad)).toBe(false);
@@ -64,11 +65,15 @@ describe("sanitizeStoredState", () => {
         { ...good, id: "abcdefabcd", repoPath: "/unknown" },
         { ...good, id: "abcdefabce", worktreePath: "w" },
         { ...good, id: "abcdefabcf", port: "3100" },
-        { ...good, id: "abcdefabc0", agent: "rm" },
+        { ...good, id: "abcdefabc0", agent: "Bad Agent!" },
       ],
     });
     expect(out.repos).toEqual([repo]);
     expect(out.sessions).toEqual([good]);
+  });
+  it("keeps a session whose agent was removed from the Agents settings", () => {
+    const removed = { ...good, agent: "aider" };
+    expect(sanitizeStoredState({ repos: [repo], sessions: [removed] }).sessions).toEqual([removed]);
   });
   it("defaults shownAt for sessions saved before it existed", () => {
     const old: Record<string, unknown> = { ...good };

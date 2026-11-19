@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
-import { AGENT_LABELS, LAUNCHABLE_AGENTS, type AgentStatus, type Session } from "@shared/types";
+import type { AgentConfig, AgentStatus, Session } from "@shared/types";
+import { agentLabel } from "@shared/agents";
 import { displayName, whereLabel } from "@shared/names";
 import { DRAG_MIME } from "./drag";
 import { PreviewPane, type LinkRequest } from "./PreviewPane";
@@ -8,6 +9,8 @@ import { TerminalPane } from "./TerminalPane";
 
 interface Props {
   readonly session: Session;
+  /** Configured agents: one preset button each (SPEC §2). */
+  readonly agents: readonly AgentConfig[];
   readonly status: AgentStatus;
   /** Waiting, and already seen by the user: no pulse. */
   readonly seen: boolean;
@@ -19,10 +22,9 @@ interface Props {
   readonly onDragEnd: () => void;
 }
 
-const SHORT: Record<(typeof LAUNCHABLE_AGENTS)[number], string> = { claude: "Claude", copilot: "Copilot", codex: "Codex" };
 
 /** One session: header, agent pane above shell pane on the left, preview on the right. */
-export function Tile({ session, status, seen, maximized, onFocus, onToggleMaximize, onDragStart, onDragEnd }: Props) {
+export function Tile({ session, agents, status, seen, maximized, onFocus, onToggleMaximize, onDragStart, onDragEnd }: Props) {
   // A session with an agent opens on the agent pane alone; Shell and Preview are one
   // click away (header chips). A plain shell session opens with everything (SPEC §3).
   const agentOnly = session.agent !== "shell";
@@ -32,7 +34,7 @@ export function Tile({ session, status, seen, maximized, onFocus, onToggleMaximi
   const [link, setLink] = useState<LinkRequest | null>(null);
   const name = displayName(session);
 
-  const launch = async (agent: (typeof LAUNCHABLE_AGENTS)[number]) => {
+  const launch = async (agent: string) => {
     setError("");
     const res = await window.agentmob.sessions.launch(session.id, agent);
     if (!res.ok) setError(res.error);
@@ -90,22 +92,24 @@ export function Tile({ session, status, seen, maximized, onFocus, onToggleMaximi
         <span className={`status-dot status-${status}${seen ? " status-seen" : ""}`} data-testid="tile-status" data-status={status} data-seen={seen} />
         <span className="tile-title" data-testid="tile-title">
           <span className="tile-name">{name}</span>
-          <span className="tile-agent"> · {AGENT_LABELS[session.agent]}</span>
+          <span className="tile-agent"> · {agentLabel(agents, session.agent)}</span>
           {name !== session.branch && <span className="tile-branch"> · ⎇ {session.branch}</span>}
         </span>
         <span className="tile-actions">
-          {LAUNCHABLE_AGENTS.map((a) => (
-            <button
-              key={a}
-              type="button"
-              className="chip"
-              title={`Type "${a}" into the agent pane`}
-              onClick={() => void launch(a)}
-              data-testid={`preset-${a}`}
-            >
-              {SHORT[a]}
-            </button>
-          ))}
+          <span className="tile-presets">
+            {agents.map((a) => (
+              <button
+                key={a.id}
+                type="button"
+                className="chip chip-preset"
+                title={`Start ${a.name}: types "${a.command}" into the agent pane${a.claudeConfigDir ? ` (account ${a.claudeConfigDir})` : ""}`}
+                onClick={() => void launch(a.id)}
+                data-testid={`preset-${a.id}`}
+              >
+                {a.name}
+              </button>
+            ))}
+          </span>
           <span className="tile-sep" />
           <button type="button" className={`chip${shellCollapsed ? "" : " chip-on"}`} onClick={() => setShellCollapsed((v) => !v)} title="Show/hide the shell pane" data-testid="toggle-shell">
             Shell

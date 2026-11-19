@@ -2,7 +2,7 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { killTestTmux, launchApp, makeTempRepo, paneFlatText, runInPane, SCREENS, startTestServer, stubFolderPicker, tempDir, type Launched } from "./helpers";
+import { clickLinkRow, killTestTmux, launchApp, makeTempRepo, paneFlatText, runInPane, SCREENS, startTestServer, stubFolderPicker, tempDir, type Launched } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -69,16 +69,7 @@ test("a link clicked in the agent pane still opens the preview", async () => {
     await expect(tile.getByTestId("preview-pane")).toBeHidden();
     const agent = tile.getByTestId("pane-agent");
     await runInPane(page, agent, `echo; echo ${server.url}/agent-link`, "agent-link");
-    // xterm's screen layer sits above the rows: hover then click with the real mouse.
-    const row = agent.locator(".xterm-rows > div").filter({ hasText: new RegExp(`^${server.url.replace(/[.:/]/g, "\\$&")}`) }).last();
-    const box = await row.boundingBox();
-    if (!box) throw new Error("link row not found");
-    const x = box.x + 12;
-    const y = box.y + box.height / 2;
-    await page.mouse.move(x - 4, y);
-    await page.mouse.move(x, y, { steps: 3 });
-    await page.mouse.down();
-    await page.mouse.up();
+    await clickLinkRow(agent, server.url);
     await expect(tile.getByTestId("preview-pane")).toBeVisible();
     await expect(tile.getByTestId("preview-pane")).toHaveAttribute("data-tab", "preview");
   } finally {

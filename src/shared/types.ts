@@ -3,20 +3,27 @@
 /** Command-line switch main uses to hand the app version to the sandboxed preload. */
 export const APP_VERSION_ARG = "--agentmob-app-version=";
 
-export type AgentKind = "claude" | "copilot" | "codex" | "shell";
+/** An agent id: one of `AppState.agents`, or "shell" (no agent). See shared/agents.ts. */
+export type AgentKind = string;
 export type PaneKind = "agent" | "shell";
 /** "stopped": neither the agent nor the shell pane is running (nothing to stop). */
 export type AgentStatus = "busy" | "waiting" | "idle" | "unknown" | "stopped";
 export type StatusMap = Readonly<Record<string, AgentStatus>>;
-export type LaunchableAgent = Exclude<AgentKind, "shell">;
-export const LAUNCHABLE_AGENTS: readonly LaunchableAgent[] = ["claude", "copilot", "codex"];
 
-export const AGENT_LABELS: Readonly<Record<AgentKind, string>> = {
-  claude: "Claude Code",
-  copilot: "Copilot",
-  codex: "Codex",
-  shell: "Shell",
-};
+/**
+ * An agent the user can start in a session's agent pane (SPEC §2): its command is
+ * typed into the pane's shell. `kind: "claude"` = Claude Code (status from its hook);
+ * `claudeConfigDir` = which Claude Code account (CLAUDE_CONFIG_DIR), null = default.
+ */
+export interface AgentConfig {
+  readonly id: string;
+  readonly name: string;
+  readonly command: string;
+  readonly kind: "claude" | "other";
+  readonly claudeConfigDir: string | null;
+  /** Shipped with AgentMob: can be edited, not deleted. */
+  readonly builtin: boolean;
+}
 
 /** A git repository the user added (its main worktree). */
 export interface Repo {
@@ -62,6 +69,7 @@ export interface LayoutState {
 }
 
 export interface AppState {
+  readonly agents: readonly AgentConfig[];
   readonly repos: readonly Repo[];
   readonly sessions: readonly Session[];
   readonly layout: LayoutState;
@@ -278,7 +286,7 @@ export interface AgentmobApi {
     /** Moves an open session to `toIndex` in the page order (clamped). */
     move(sessionId: string, toIndex: number): Promise<Result<null>>;
     /** Types the agent's launch command into the session's agent pane. */
-    launch(sessionId: string, agent: LaunchableAgent): Promise<Result<null>>;
+    launch(sessionId: string, agent: string): Promise<Result<null>>;
   };
   readonly layout: {
     /** Tiles per page, 1–9. */
@@ -290,9 +298,14 @@ export interface AgentmobApi {
   };
   readonly hooks: {
     /** Is AgentMob's Claude Code status hook installed in the user's settings? */
-    status(): Promise<HookInstallStatus>;
+    /** For a Claude agent's account (its config folder), or the default account. */
+    status(agentId?: string): Promise<Result<HookInstallStatus>>;
     /** Asks for consent (native dialog in main), then installs. `null` = declined. */
-    install(): Promise<Result<HookInstallStatus> | null>;
+    install(agentId?: string): Promise<Result<HookInstallStatus> | null>;
+  };
+  readonly agents: {
+    /** Replaces the agent list (validated in main). Built-ins can't be removed. */
+    save(agents: readonly AgentConfig[]): Promise<Result<null>>;
   };
   readonly diff: {
     /** Starts watching a session's worktree; resolves to the current summary. */

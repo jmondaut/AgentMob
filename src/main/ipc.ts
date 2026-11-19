@@ -3,16 +3,16 @@
 import { dialog, ipcMain, type BrowserWindow, type IpcMainEvent, type IpcMainInvokeEvent } from "electron";
 import { IPC } from "@shared/ipc";
 import type { Result } from "@shared/types";
-import { readdirSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename } from "node:path";
+import { basename, dirname, isAbsolute, relative } from "node:path";
 import { showMessageBox } from "./appIcon";
 import { isAppUrl } from "./core/navigation";
 import { initPrompt, isUnsafeInitRoot } from "./core/repoInit";
 import { repoRemovalPrompt } from "./core/repoRemoval";
 import { repoState } from "./git";
 import { parseBounds, isAbsolutePath, isSessionId, isTermId, isTermSize, parseCreateSession, parseTerminalOpen, isPerPage, isOrderIndex, parseRemoveRequest } from "./core/validate";
-import { isLaunchableAgent } from "./core/presets";
+import { accountFolderKind, isAgentId } from "./core/presets";
 import type { DiffService } from "./diffService";
 import type { HistoryService } from "./historyService";
 import { isCommitHash } from "./core/history";
@@ -30,7 +30,10 @@ interface Deps {
   readonly sessions: Sessions;
   readonly terminals: Terminals;
   readonly status: StatusTracker;
-  readonly hooks: HookInstaller;
+  /** The status-hook installer for a Claude agent's account (no id: the default account). */
+  readonly hooksFor: (agentId?: string) => Result<HookInstaller>;
+  /** The home folder: Claude account folders must resolve inside it. */
+  readonly home: string;
   readonly diff: DiffService;
   readonly history: HistoryService;
   readonly preview: PreviewManager;
@@ -38,9 +41,18 @@ interface Deps {
 }
 
 const fail = <T>(error: string): Result<T> => ({ ok: false, error });
+/** True for anything at `p`, even a dangling symlink (existsSync follows links). */
+const lstatExists = (p: string): boolean => {
+  try {
+    lstatSync(p);
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 export function registerIpc(deps: Deps): void {
-  const { sessions, terminals, status, hooks, diff, history, preview, removal } = deps;
+  const { sessions, terminals, status, hooksFor, diff, history, preview, removal } = deps;
 
   const trusted = (e: IpcMainEvent | IpcMainInvokeEvent): boolean => {
     const win = deps.getWindow();
@@ -171,17 +183,47 @@ export function registerIpc(deps: Deps): void {
   handle(IPC.layoutSetPerPage, (_e, perPage) => (isPerPage(perPage) ? sessions.setPerPage(perPage) : fail("bad request")));
 
   handle(IPC.sessionsLaunch, (_e, id, agent) =>
-    isSessionId(id) && isLaunchableAgent(agent) ? sessions.launch(id, agent) : fail("bad request"),
+    isSessionId(id) && isAgentId(agent) ? sessions.launch(id, agent) : fail("bad request"),
   );
+
+  handle(IPC.agentsSave, (_e, list) => sessions.saveAgents(list));
 
   handle(IPC.statusGet, () => status.get());
 
-  handle(IPC.hooksStatus, () => hooks.status());
+  // Per Claude Code account: main resolves the folder from the agent id (never a path
+  // from the renderer). No id = the default account.
+  const installerFor = (agentId: unknown) => (agentId === undefined || isAgentId(agentId) ? hooksFor(agentId) : fail<HookInstaller>("bad request"));
+
+  handle(IPC.hooksStatus, (_e, agentId) => {
+    const hooks = installerFor(agentId);
+    return hooks.ok ? { ok: true, value: hooks.value.status() } : hooks;
+  });
 
   // Consent comes from a native dialog shown by main: the renderer can only ask.
-  handle(IPC.hooksInstall, async () => {
+  handle(IPC.hooksInstall, async (_e, agentId) => {
     const win = deps.getWindow();
+    const hooks = installerFor(agentId);
+    if (!hooks.ok) return hooks;
     if (!win) return null;
+    const folder = dirname(hooks.value.settingsPath);
+    // What's there now: symlinks resolved, never a file or a place outside the home folder.
+    let entries: string[] | null = null;
+    if (existsSync(folder) || lstatExists(folder)) {
+      let real: string;
+      try {
+        real = realpathSync(folder);
+      } catch {
+        return fail(`${folder} is a broken link: fix or remove it first.`);
+      }
+      if (!statSync(real).isDirectory()) return fail(`${folder} isn't a folder.`);
+      if (agentId !== undefined) {
+        const rel = relative(deps.home, real);
+        if (rel === "" || rel.startsWith("..") || isAbsolute(rel)) return fail(`${folder} leads to ${real}, outside your home folder: AgentMob won't write there.`);
+      }
+      entries = readdirSync(real);
+    }
+    const kind = accountFolderKind(entries);
+    const newFolder = kind === "new" && entries === null;
     const { response } = await showMessageBox(win, {
       type: "question",
       buttons: ["Install", "Cancel"],
@@ -189,13 +231,17 @@ export function registerIpc(deps: Deps): void {
       cancelId: 1,
       message: "Install the AgentMob status hook for Claude Code?",
       detail:
-        `AgentMob will add hooks for UserPromptSubmit, PreToolUse, Notification and Stop to ${hooks.settingsPath} ` +
+        (newFolder ? `${folder} doesn't exist yet: AgentMob creates it (private to you) — a new Claude Code account; its first session asks you to sign in.\n\n` : "") +
+        (kind === "other"
+          ? `⚠ ${folder} already exists and doesn't look like a Claude Code folder (no settings.json, projects…). Only continue if it's meant to be one.\n\n`
+          : "") +
+        `AgentMob will add hooks for UserPromptSubmit, PreToolUse, Notification and Stop to ${hooks.value.settingsPath} ` +
         "(a backup is kept next to it). The hook only reports busy / waiting / idle to AgentMob, and does nothing " +
         "outside AgentMob's panes. Your other settings and hooks are left as they are.",
     });
     if (response !== 0) return null;
     try {
-      return hooks.install();
+      return hooks.value.install();
     } catch (err) {
       return fail(err instanceof Error ? err.message : String(err));
     }

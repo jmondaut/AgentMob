@@ -59,6 +59,8 @@ export async function launchApp(opts: LaunchOptions = {}): Promise<Launched> {
       BASH_SILENCE_DEPRECATION_WARNING: "1",
       PS1: "$ ",
       AGENTMOB_CLAUDE_SETTINGS: claudeSettings,
+      // Claude account folders ("~/…") live in a temp home, never the real one.
+      AGENTMOB_HOME_DIR: join(userData, "home"),
       ELECTRON_RENDERER_URL: "", // always the built renderer, never a dev server
       ...opts.env,
       AGENTMOB_PRESET_COMMANDS: JSON.stringify(presets),
@@ -248,4 +250,27 @@ export async function startTestServer(): Promise<{ port: number; url: string; cl
     url: `http://localhost:${port}`,
     close: () => new Promise<void>((r) => server.close(() => r())),
   };
+}
+
+/**
+ * Clicks the last terminal row that starts with `prefix` (a link printed in the pane),
+ * like a user: hover until xterm has detected the link (pointer cursor), then click.
+ * Clicking right after the hover was flaky under load (iter-17).
+ */
+export async function clickLinkRow(pane: Locator, prefix: string, modifiers: ("Meta" | "Control")[] = []): Promise<void> {
+  const row = pane.locator(".xterm-rows > div").filter({ hasText: new RegExp(`^${prefix.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}`) }).last();
+  await expect(row).toBeVisible();
+  const box = await row.boundingBox();
+  if (!box) throw new Error(`no terminal row starting with ${prefix}`);
+  const page = pane.page();
+  const x = box.x + 12;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x - 4, y);
+  await page.mouse.move(x, y, { steps: 3 });
+  // xterm marks the hovered link with a pointer cursor (on .xterm or its screen element).
+  await expect(pane.locator(".xterm.xterm-cursor-pointer, .xterm .xterm-cursor-pointer").first()).toBeAttached({ timeout: 5_000 });
+  for (const m of modifiers) await page.keyboard.down(m);
+  await page.mouse.down();
+  await page.mouse.up();
+  for (const m of modifiers) await page.keyboard.up(m);
 }

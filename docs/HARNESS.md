@@ -85,3 +85,11 @@ wrong (logged in `.artifacts/harness-log.jsonl`).
   runs on the e2e tmux socket (`withTestFallbacks`), and `launchApp()` sets fake
   presets for all three agents — because the New session dialog now starts the
   chosen agent (default Claude), and a test must never start a real CLI.
+- v12 — iter-17 — `launchApp()` sets `AGENTMOB_HOME_DIR` (Claude account folders in a
+  temp home, never the real one); the e2e-socket test mode now replaces *every* agent
+  command (user-defined ones too); `clickLinkRow()` in `e2e/helpers.ts` waits for
+  xterm's link pointer — because a terminal-link click was flaky under load.
+- v13 — iter-17 — verify's real-settings guard fails only when the changed
+  `~/.claude/settings.json` points at a test folder (the only way a test can write it is
+  the hook installer, with its temp userData path); any other change is a warning —
+  because the user's own Claude Code session rewrote the file mid-run (false alarm).

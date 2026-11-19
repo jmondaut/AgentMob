@@ -52,7 +52,8 @@ export class HookInstaller {
       const backup = `${this.settingsPath}.agentmob-backup`;
       if (!existsSync(backup)) copyFileSync(this.settingsPath, backup);
     } else {
-      mkdirSync(dirname(this.settingsPath), { recursive: true });
+      // A new account folder holds a login: private to the user.
+      mkdirSync(dirname(this.settingsPath), { recursive: true, mode: 0o700 });
     }
     this.writeScript();
     const next = installHooks(current, this.scriptPath);

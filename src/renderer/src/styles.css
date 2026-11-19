@@ -478,3 +478,24 @@ button { font: inherit; color: inherit; }
 
 /* Iteration 13: a waiting session you've seen stops pulsing (the dot stays yellow) */
 .status-waiting.status-seen { animation: none; }
+
+/* Iteration 17: configurable agents */
+.tile-presets { display: inline-flex; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.chip-preset { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 0; }
+.statusbar-button { background: none; border: 1px solid var(--border); border-radius: 4px; color: var(--muted); font-size: 11px; padding: 1px 8px; cursor: pointer; margin-left: 12px; }
+.statusbar-button:hover { color: var(--text); border-color: var(--muted); }
+.agents-dialog { width: min(760px, 92vw); }
+.agents-list { display: flex; flex-direction: column; gap: 8px; }
+.agent-row {
+  display: grid; grid-template-columns: 160px 1fr auto; gap: 6px 8px; align-items: center;
+  border: 1px solid var(--border); border-radius: 6px; padding: 8px;
+}
+.agent-row[data-kind="claude"] { border-left: 3px solid #d97757; }
+.agent-row input { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: 4px; padding: 4px 6px; min-width: 0; }
+.agent-row input:focus { border-color: var(--accent); outline: none; }
+.agent-builtin { color: var(--muted); font-size: 11px; }
+.agent-account { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; font-size: 12px; }
+.agent-folder { display: flex; align-items: center; gap: 6px; color: var(--muted); flex: 1; }
+.agent-folder input { flex: 1; }
+.agent-hook-ok { color: #3fb950; white-space: nowrap; }
+.agents-add { display: flex; gap: 16px; }

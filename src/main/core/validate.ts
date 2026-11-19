@@ -2,9 +2,9 @@
 // these functions check what it *did* send before main acts on it.
 import { clampPerPage, MAX_PER_PAGE, MIN_PER_PAGE } from "@shared/layout";
 import { normalizeName } from "@shared/names";
-import type { AgentKind, CreateSessionRequest, LayoutState, PaneKind, RemoveRequest, Repo, Result, Session, TerminalOpenRequest } from "@shared/types";
+import { isSessionAgent } from "./presets";
+import type { CreateSessionRequest, LayoutState, PaneKind, RemoveRequest, Repo, Result, Session, TerminalOpenRequest } from "@shared/types";
 
-const AGENTS: readonly AgentKind[] = ["claude", "copilot", "codex", "shell"];
 const PANES: readonly PaneKind[] = ["agent", "shell"];
 const MAX_PATH = 4096;
 
@@ -32,14 +32,15 @@ export function parseCreateSession(x: unknown): Result<CreateSessionRequest> {
   if (!isRecord(x)) return err("request must be an object");
   const { kind, repoPath, agent } = x;
   if (!isAbsolutePath(repoPath)) return err("repoPath must be an absolute path");
-  if (typeof agent !== "string" || !AGENTS.includes(agent as AgentKind)) return err("unknown agent");
+  // Main also checks the id against the configured agents (sessions.create).
+  if (!isSessionAgent(agent)) return err("unknown agent");
   if (kind === "new-branch" || kind === "existing-branch") {
     if (typeof x.branch !== "string" || x.branch.length > 200) return err("branch must be a string");
-    return ok({ kind, repoPath, branch: x.branch, agent: agent as AgentKind });
+    return ok({ kind, repoPath, branch: x.branch, agent });
   }
   if (kind === "existing") {
     if (!isAbsolutePath(x.worktreePath)) return err("worktreePath must be an absolute path");
-    return ok({ kind, repoPath, worktreePath: x.worktreePath, agent: agent as AgentKind });
+    return ok({ kind, repoPath, worktreePath: x.worktreePath, agent });
   }
   return err("unknown request kind");
 }
@@ -74,7 +75,8 @@ export function sanitizeStoredState(raw: unknown): { repos: Repo[]; sessions: Se
       typeof x.branch === "string" &&
       Number.isInteger(x.slot) && (x.slot as number) >= 0 &&
       Number.isInteger(x.port) && (x.port as number) > 0 && (x.port as number) < 65536 &&
-      typeof x.agent === "string" && AGENTS.includes(x.agent as AgentKind) &&
+      // Any well-formed id: a session whose agent was removed is kept, never dropped.
+      isSessionAgent(x.agent) &&
       typeof x.visible === "boolean" &&
       typeof x.shownAt === "number" && Number.isFinite(x.shownAt) &&
       !seen.has(x.id);

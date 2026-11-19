@@ -6,7 +6,7 @@
 //   node scripts/verify.mjs            all steps
 //   node scripts/verify.mjs --from e2e  resume from a step (after fixing it)
 import { spawnSync } from "node:child_process";
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -58,8 +58,16 @@ for (const [name, cmd, args] of steps.slice(start)) {
 }
 
 if (!failed && mtime() !== settingsBefore) {
-  failed = "claude-settings";
-  results.push({ name: "settings", ok: false, ms: 0, note: `${realClaudeSettings} changed during verify — a test wrote to it` });
+  // A test can only write it through the hook installer, which leaves its temp userData
+  // path in the file. Without one, the user's own Claude Code wrote it (e.g. /model,
+  // /config in a running session) — iter-17: that made this guard cry wolf.
+  const text = existsSync(realClaudeSettings) ? readFileSync(realClaudeSettings, "utf8") : "";
+  if (/agentmob-e2e|agentmob-test|\/var\/folders\//.test(text)) {
+    failed = "claude-settings";
+    results.push({ name: "settings", ok: false, ms: 0, note: `${realClaudeSettings} changed during verify and points at a test folder — a test wrote to it` });
+  } else {
+    results.push({ name: "settings", ok: true, ms: 0, note: `⚠ ${realClaudeSettings} changed during verify, not by a test (no test path in it) — your own Claude Code?` });
+  }
 }
 
 // Never leave the e2e tmux server behind.

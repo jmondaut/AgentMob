@@ -14,6 +14,14 @@ track of which one needs attention.
 - "Launch Claude / Copilot / Codex" buttons are **presets that type a command into
   the agent pane's shell**. They are sugar, not the model.
 - Agents are never required to be launched by AgentMob for the session to work.
+- **Agents are configurable** (status bar → "Agents…"): name + command; Claude Code,
+  Copilot and Codex are built in (editable, not removable). A **Claude Code account**
+  is a Claude agent with its own folder (`CLAUDE_CONFIG_DIR`, inside the home folder,
+  named `.claude…` / `claude…`):
+  its preset types `CLAUDE_CONFIG_DIR='<folder>' <command>`, so work and personal
+  accounts run side by side; its status hook is installed in that folder's
+  settings.json from the dialog (consent asked by main). Removing an agent never
+  removes sessions.
 
 ## 3. Layout (from the user's sketch)
 ```
@@ -146,3 +154,5 @@ macOS on Apple Silicon. Node via nvm. tmux available.
 - 2026-11-19 — user feedback (iter 14): the agent chosen for a new session starts.
 - 2026-11-19 — user feedback (iter 15): agent sessions open on the agent pane alone.
 - 2026-11-19 — user feedback (iter 16): Shift+Enter makes a new line in agents.
+- 2026-11-19 — user (iter 17): configurable agents (settings dialog) and Claude Code
+  accounts via CLAUDE_CONFIG_DIR, with per-account status hooks.

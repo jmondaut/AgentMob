@@ -1,10 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { AGENT_LABELS, type AgentKind, type BranchInfo, type Repo, type Session } from "@shared/types";
+import type { AgentConfig, AgentKind, BranchInfo, Repo, Session } from "@shared/types";
+import { agentLabel, SHELL_AGENT } from "@shared/agents";
 import { displayName, whereLabel } from "@shared/names";
 
 interface Props {
   readonly repo: Repo;
   readonly sessions: readonly Session[];
+  readonly agents: readonly AgentConfig[];
   readonly onClose: () => void;
   /** Opens a session that already exists (its folder is there already). */
   readonly onOpen: (session: Session) => void;
@@ -18,11 +20,11 @@ type Mode = "new-branch" | "existing-branch";
  * A new session = a new folder (git worktree) for a new or an existing branch.
  * Folders that already exist are already sessions: they're listed to open instead.
  */
-export function NewSessionDialog({ repo, sessions, onClose, onOpen, onNotice }: Props) {
+export function NewSessionDialog({ repo, sessions, agents, onClose, onOpen, onNotice }: Props) {
   const [mode, setMode] = useState<Mode>("new-branch");
   const [branch, setBranch] = useState("");
   const [existing, setExisting] = useState("");
-  const [agent, setAgent] = useState<AgentKind>("claude");
+  const [agent, setAgent] = useState<AgentKind>(agents[0]?.id ?? SHELL_AGENT);
   const [branches, setBranches] = useState<BranchInfo[]>([]);
   const [folder, setFolder] = useState("");
   const [error, setError] = useState("");
@@ -78,9 +80,9 @@ export function NewSessionDialog({ repo, sessions, onClose, onOpen, onNotice }: 
       return;
     }
     // The chosen agent starts right away, like its preset button in the tile header.
-    if (agent !== "shell") {
+    if (agent !== SHELL_AGENT) {
       const launched = await window.agentmob.sessions.launch(res.value.id, agent);
-      if (!launched.ok) onNotice(`${AGENT_LABELS[agent]} didn't start in ${res.value.branch}: ${launched.error}`);
+      if (!launched.ok) onNotice(`${agentLabel(agents, agent)} didn't start in ${res.value.branch}: ${launched.error}`);
     }
     setBusy(false);
     onClose();
@@ -155,12 +157,13 @@ export function NewSessionDialog({ repo, sessions, onClose, onOpen, onNotice }: 
 
         <label className="field">
           Agent
-          <select value={agent} onChange={(e) => setAgent(e.target.value as AgentKind)} data-testid="agent-select">
-            {(Object.keys(AGENT_LABELS) as AgentKind[]).map((a) => (
-              <option key={a} value={a}>
-                {AGENT_LABELS[a]}
+          <select value={agent} onChange={(e) => setAgent(e.target.value)} data-testid="agent-select">
+            {agents.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
               </option>
             ))}
+            <option value={SHELL_AGENT}>Shell (no agent)</option>
           </select>
         </label>
 

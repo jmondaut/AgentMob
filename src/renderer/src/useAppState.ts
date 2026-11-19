@@ -1,8 +1,9 @@
+import { DEFAULT_AGENTS } from "@shared/agents";
 import { useEffect, useState } from "react";
 import { DEFAULT_LAYOUT } from "@shared/layout";
 import type { AppState } from "@shared/types";
 
-const EMPTY: AppState = { repos: [], sessions: [], layout: DEFAULT_LAYOUT };
+const EMPTY: AppState = { agents: DEFAULT_AGENTS, repos: [], sessions: [], layout: DEFAULT_LAYOUT };
 
 /** App state from main, kept current through `state:changed` pushes. */
 export function useAppState(): { state: AppState; loaded: boolean } {

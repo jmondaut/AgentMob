@@ -8,8 +8,8 @@ export function HookBanner({ needed }: { readonly needed: boolean }) {
 
   useEffect(() => {
     let live = true;
-    void window.agentmob.hooks.status().then((s) => {
-      if (live) setStatus(s);
+    void window.agentmob.hooks.status().then((res) => {
+      if (live && res.ok) setStatus(res.value);
     });
     return () => {
       live = false;

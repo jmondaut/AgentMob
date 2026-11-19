@@ -52,8 +52,11 @@ const api: AgentmobApi = {
     onChanged: (cb: (m: StatusMap) => void) => subscribe(IPC.statusChanged, cb),
   }),
   hooks: Object.freeze({
-    status: () => ipcRenderer.invoke(IPC.hooksStatus),
-    install: () => ipcRenderer.invoke(IPC.hooksInstall),
+    status: (agentId?: string) => ipcRenderer.invoke(IPC.hooksStatus, agentId),
+    install: (agentId?: string) => ipcRenderer.invoke(IPC.hooksInstall, agentId),
+  }),
+  agents: Object.freeze({
+    save: (agents) => ipcRenderer.invoke(IPC.agentsSave, agents),
   }),
   diff: Object.freeze({
     watch: (sessionId) => ipcRenderer.invoke(IPC.diffWatch, sessionId),

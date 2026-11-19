@@ -5,6 +5,7 @@ import {
   killTestTmux,
   launchApp,
   makeTempRepo,
+  clickLinkRow,
   previewInfo,
   runInPane,
   SCREENS,
@@ -52,23 +53,6 @@ async function newSession(page: Page, branch: string) {
   await page.getByTestId("create-session").click();
   await expect(page.getByTestId("new-session-dialog")).toBeHidden();
   ids[branch] = (await tileFor(page, branch).getAttribute("data-session-id")) ?? "";
-}
-
-/** Clicks the first terminal row that starts with `prefix` (a link the shell printed). */
-async function clickLinkRow(pane: Locator, prefix: string, modifiers: ("Meta" | "Control")[] = []) {
-  const row = pane.locator(".xterm-rows > div").filter({ hasText: new RegExp(`^${prefix.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}`) }).last();
-  const box = await row.boundingBox();
-  if (!box) throw new Error(`no terminal row starting with ${prefix}`);
-  // xterm's screen layer sits above the rows: use real mouse coordinates, like a user.
-  const page = pane.page();
-  const x = box.x + 12;
-  const y = box.y + box.height / 2;
-  await page.mouse.move(x - 4, y);
-  await page.mouse.move(x, y, { steps: 3 }); // hover lets the link provider detect the link
-  for (const m of modifiers) await page.keyboard.down(m);
-  await page.mouse.down();
-  await page.mouse.up();
-  for (const m of modifiers) await page.keyboard.up(m);
 }
 
 async function goTo(page: Page, branch: string, typed: string) {

@@ -3,6 +3,7 @@ import type { Repo, Session } from "@shared/types";
 import { gridPlacement, indexForPage, openSessions, pageCount, pageOfIndex } from "@shared/layout";
 import { DRAG_MIME } from "./drag";
 import { NewSessionDialog } from "./NewSessionDialog";
+import { AgentsDialog } from "./AgentsDialog";
 import { HelpDialog } from "./HelpDialog";
 import { PageBar } from "./PageBar";
 import { RemoveSessionDialog, type RemoveMode } from "./RemoveSessionDialog";
@@ -35,6 +36,7 @@ export function App() {
   const [dropOver, setDropOver] = useState<string | null>(null);
   const [removing, setRemoving] = useState<{ session: Session; mode: RemoveMode } | null>(null);
   const [help, setHelp] = useState(false);
+  const [agentsOpen, setAgentsOpen] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useSidebarWidth();
   const [resizingSidebar, setResizingSidebar] = useState(false);
   /** Focus mode follows a session clicked in the sidebar once it's on screen. */
@@ -63,7 +65,7 @@ export function App() {
   }, []);
   const onScreen = maximized ? [maximized] : onPage;
   // A dialog over the grid means you're not looking at any tile.
-  const dialogOpen = dialogRepo !== null || removing !== null || help;
+  const dialogOpen = dialogRepo !== null || removing !== null || help || agentsOpen;
   const looking = windowFocused && !dialogOpen && focusedId !== null && onScreen.some((s) => s.id === focusedId) ? focusedId : null;
   const [seenWaiting, setSeenWaiting] = useState<ReadonlySet<string>>(() => new Set());
   const nextSeenWaiting = nextSeen(seenWaiting, (id) => statuses[id], looking);
@@ -208,7 +210,7 @@ export function App() {
   return (
     // Previews are native layers above the DOM: hide them under dialogs and while
     // dragging, so drop targets get the mouse.
-    <OverlayContext.Provider value={dialogRepo !== null || removing !== null || help || dragId !== null || resizingSidebar}>
+    <OverlayContext.Provider value={dialogOpen || dragId !== null || resizingSidebar}>
     <div className="app" data-testid="app-root" style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}>
       <SidebarResizer width={sidebarWidth} onWidth={setSidebarWidth} onDragging={setResizingSidebar} />
       <Sidebar
@@ -260,6 +262,7 @@ export function App() {
             >
               <Tile
                 session={s}
+                agents={state.agents}
                 status={statuses[s.id] ?? "unknown"}
                 seen={nextSeenWaiting.has(s.id)}
                 maximized={maximized?.id === s.id}
@@ -292,6 +295,9 @@ export function App() {
           onDropOnPage={(id, p) => id === dragId && void move(id, p >= pages ? order.length - 1 : indexForPage(order, id, p, perPage))}
           onPerPage={(n) => void setPerPage(n)}
         />
+        <button type="button" className="statusbar-button" onClick={() => setAgentsOpen(true)} title="Agents and Claude Code accounts" data-testid="open-agents">
+          Agents…
+        </button>
         <span className="statusbar-version">
           AgentMob {versions.app} · Electron {versions.electron}
         </span>
@@ -299,7 +305,8 @@ export function App() {
 
       {help && <HelpDialog onClose={() => setHelp(false)} />}
       {removing && <RemoveSessionDialog session={removing.session} mode={removing.mode} onClose={() => setRemoving(null)} />}
-      {dialogRepo && <NewSessionDialog repo={dialogRepo} sessions={state.sessions} onClose={() => setDialogRepo(null)} onOpen={select} onNotice={setNotice} />}
+      {agentsOpen && <AgentsDialog agents={state.agents} onClose={() => setAgentsOpen(false)} />}
+      {dialogRepo && <NewSessionDialog repo={dialogRepo} sessions={state.sessions} agents={state.agents} onClose={() => setDialogRepo(null)} onOpen={select} onNotice={setNotice} />}
     </div>
     </OverlayContext.Provider>
   );

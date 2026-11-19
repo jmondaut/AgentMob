@@ -152,10 +152,15 @@ docs/iterations/16-feedback-8.md.
 **Done when:** e2e round8.spec: a raw-mode program in the pane receives `033 \r` for
 Shift+Enter and `\r` for Enter.
 
-## Iteration 17 — Custom agents and Claude Code accounts  · status: next
-Agents settings dialog (name, command, environment); Claude Code profiles via
-`CLAUDE_CONFIG_DIR` (work / personal accounts), with the status hook installed per
-profile and help to sign in. See the user's request in docs/iterations/17-*.md.
+## Iteration 17 — Custom agents and Claude Code accounts  · status: done
+Agents settings dialog (name, command); Claude Code accounts via `CLAUDE_CONFIG_DIR`
+(work / personal), with the status hook installed per account. Details:
+docs/iterations/17-agents-accounts.md.
+**Done when:** e2e round9.spec: built-ins listed and kept; an agent and a Claude
+account added and saved; bad folders / duplicate names refused; the account's hook
+goes into its own folder (0700) after consent; a session with the account gets
+`CLAUDE_CONFIG_DIR` and its hook drives the status; custom commands never run under
+test; removing an agent keeps its sessions.
 
 ## Later (not scheduled)
 Packaging a signed `.app` (electron-builder) · `npm audit` picomatch ReDoS in dev

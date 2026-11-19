@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { AGENT_LABELS, type AgentStatus, type AppState, type Repo, type Session, type StatusMap } from "@shared/types";
+import { type AgentStatus, type AppState, type Repo, type Session, type StatusMap } from "@shared/types";
 import { attentionOrder } from "@shared/attention";
+import { agentLabel, findAgent } from "@shared/agents";
 import { defaultName, displayName, MAX_NAME_LENGTH, whereLabel } from "@shared/names";
 import { HookBanner } from "./HookBanner";
 import { Logo } from "./Logo";
@@ -48,7 +49,12 @@ export function Sidebar(props: Props) {
   }, [menuFor]);
   const statusOf = (s: Session): AgentStatus => statuses[s.id] ?? "unknown";
   const sessions = attentionOrder(state.sessions, statusOf);
-  const needsHook = state.sessions.some((s) => s.agent === "claude");
+  // The banner is for the default Claude Code account; accounts with their own folder
+  // get their hook from the Agents dialog.
+  const needsHook = state.sessions.some((s) => {
+    const agent = findAgent(state.agents, s.agent);
+    return agent?.kind === "claude" && agent.claudeConfigDir === null;
+  });
 
   return (
     <aside className="sidebar" data-testid="sidebar">
@@ -152,7 +158,7 @@ interface RowProps extends Props {
   readonly onRenaming: (on: boolean) => void;
 }
 
-function SessionRow({ session: s, status, seenWaiting, page, menuOpen, renaming, onMenu, onRenaming, onSelect, onToggleVisible, onRename, onEnd, onRemove }: RowProps) {
+function SessionRow({ session: s, state: { agents }, status, seenWaiting, page, menuOpen, renaming, onMenu, onRenaming, onSelect, onToggleVisible, onRename, onEnd, onRemove }: RowProps) {
   const name = displayName(s);
   const seen = status === "waiting" && seenWaiting.has(s.id);
   const showBranch = name !== s.branch;
@@ -228,7 +234,7 @@ function SessionRow({ session: s, status, seenWaiting, page, menuOpen, renaming,
             p{page + 1}
           </span>
         )}
-        {AGENT_LABELS[s.agent]}
+        {agentLabel(agents, s.agent)}
       </span>
       <span className="session-controls">
         <button

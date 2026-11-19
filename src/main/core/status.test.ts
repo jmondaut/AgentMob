@@ -66,7 +66,7 @@ describe("effectiveStatus", () => {
   it("prefers Claude hooks, uses heuristics otherwise, nothing for shells", () => {
     expect(effectiveStatus("claude", "waiting", "busy")).toBe("waiting");
     expect(effectiveStatus("claude", null, "busy")).toBe("busy");
-    expect(effectiveStatus("copilot", "idle", "busy")).toBe("busy");
+    expect(effectiveStatus("other", "idle", "busy")).toBe("busy");
     expect(effectiveStatus("shell", "idle", "busy")).toBe("unknown");
   });
 });
