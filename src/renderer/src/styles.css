@@ -507,11 +507,13 @@ button { font: inherit; color: inherit; }
 
 /* Iteration 19: extra terminals next to the shell */
 .term-strip { display: flex; flex-direction: row; min-width: 0; min-height: 0; overflow-x: auto; }
-.term-col { display: flex; flex-direction: column; flex: 1 1 0; min-width: 160px; min-height: 0; }
+.term-col { display: flex; flex-direction: column; flex: 1 1 0; min-width: 112px; min-height: 0; }
 .term-col + .term-col { border-left: 1px solid var(--border); }
 .term-col > .pane { flex: 1; }
 .term-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex: 0 0 auto; padding: 1px 6px 1px 8px; background: var(--panel); border-bottom: 1px solid var(--border); font-size: 11px; color: var(--muted); }
 .term-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.term-bar:has(> .term-add) { justify-content: flex-start; }
+.term-add { margin-left: 2px; flex-shrink: 0; }
 .term-btn { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 13px; line-height: 16px; padding: 0 4px; border-radius: 3px; }
 .term-btn:hover:not(:disabled) { color: var(--text); background: var(--panel-2); }
 .term-btn:disabled { opacity: 0.4; cursor: default; }

@@ -68,6 +68,25 @@ test("the extra terminals survive a reload, a numbered gap is reused, ✕ kills 
   await expect(extra(page, 2)).toBeVisible(); // the gap is reused
 });
 
+test("in a very narrow tile the strip scrolls sideways but \"+\" stays in view", async () => {
+  const { page } = ctx;
+  // The window can't shrink enough (min width), so cap the strip like a 9-tile page would.
+  const style = await page.addStyleTag({ content: ".term-strip { max-width: 110px; }" });
+  const strip = tile(page).getByTestId("term-strip");
+  const add = tile(page).getByTestId("add-terminal");
+  await expect.poll(async () => (await strip.boundingBox())?.width ?? 999).toBeLessThanOrEqual(110);
+  // More columns than fit: the strip scrolls, and "+" (in the first column, left of the bar) is in view.
+  await expect(extras(page)).toHaveCount(3); // left by the previous test
+  await add.click();
+  await expect(extras(page)).toHaveCount(4);
+  expect(await strip.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  const s = await strip.boundingBox();
+  const b = await add.boundingBox();
+  expect(b && s && b.x >= s.x && b.x + b.width <= s.x + s.width + 1, "+ inside the strip").toBe(true);
+  await page.screenshot({ path: join(SCREENS, "extra-terminals-narrow.png") });
+  await style.evaluate((el) => (el as Element).remove());
+});
+
 test("typing exit in an extra terminal closes it", async () => {
   const { page } = ctx;
   await expect(extraPane(page, 3)).toHaveAttribute("data-status", "live");

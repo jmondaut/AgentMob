@@ -20,8 +20,12 @@ track of which one needs attention.
   named `.claude…` / `claude…`):
   its preset types `CLAUDE_CONFIG_DIR='<folder>' <command>`, so work and personal
   accounts run side by side; its status hook is installed in that folder's
-  settings.json from the dialog (consent asked by main). Removing an agent never
-  removes sessions.
+  settings.json from the dialog (consent asked by main). The dialog also **signs the
+  account in and out**: main runs `claude auth status|login|logout` with
+  `CLAUDE_CONFIG_DIR` set to the account's folder (resolved from the agent id inside
+  the home folder, created 0700; only a plain `claude` command is supported), so the
+  login lands in that folder. AgentMob never sees a credential; sign-out asks first.
+  Removing an agent never removes sessions.
 
 ## 3. Layout (from the user's sketch)
 ```
@@ -39,6 +43,8 @@ track of which one needs attention.
 - **Sidebar**: one row per session — status dot, name, agent, eye toggle, and where
   its files live (the repo folder or its worktree folder).
   Eye on = tile shown in the grid. Eye off = hidden, keeps running.
+  A **repo folds** (click its name or ▾/▸) to one line — its first session's status dot
+  and the session count; "+ Session" stays reachable. Remembered across launches.
   Sessions waiting for input float to the top / flash, especially when hidden.
   Once seen — you're in its tile (clicked or typing), on screen, with AgentMob in
   front — the pulse, highlight and page-tab dot stop; the dot stays yellow while it
@@ -62,7 +68,7 @@ track of which one needs attention.
     a link clicked in a terminal still opens the preview); a Shell session opens with
     all three
   - **extra terminals**: the shell area is a row of terminals, each with a title bar.
-    "+" on the Shell bar adds one (a plain shell in the worktree, up to 6, focused);
+    "+" next to the Shell label adds one (a plain shell in the worktree, up to 6, focused);
     "✕" on its bar kills it and whatever runs in it; `exit` closes it too. For a
     server next to its client, a frontend next to its backend. They are tmux
     sessions, so they survive closing the app; End / Remove stop them too.
@@ -178,3 +184,5 @@ macOS on Apple Silicon. Node via nvm. tmux available.
   integrations stay separate endpoints (section 9).
 - 2026-11-19 — user: several terminals per session (extra terminals beside the shell,
   "+" to add, "✕" to kill); UX chosen by the assistant, see iteration 19.
+- 2026-11-19 — (iter 18, recorded afterwards) Claude Code account sign-in / sign-out
+  from the Agents dialog; repos fold in the sidebar.

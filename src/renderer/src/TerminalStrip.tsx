@@ -47,9 +47,11 @@ export function TerminalStrip({ sessionId, onLink, onError }: Props) {
       <div className="term-col">
         <div className="term-bar">
           <span className="term-name">Shell</span>
+          {/* Next to the label, not at the bar's right edge: in a very narrow tile the
+              strip scrolls sideways and a right-hand button would scroll out of view. */}
           <button
             type="button"
-            className="term-btn"
+            className="term-btn term-add"
             onClick={() => void add()}
             disabled={extras.length >= MAX_EXTRA_TERMINALS}
             title={extras.length >= MAX_EXTRA_TERMINALS ? `At most ${MAX_EXTRA_TERMINALS} extra terminals` : "New terminal next to this one"}

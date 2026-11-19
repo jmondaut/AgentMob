@@ -162,6 +162,15 @@ goes into its own folder (0700) after consent; a session with the account gets
 `CLAUDE_CONFIG_DIR` and its hook drives the status; custom commands never run under
 test; removing an agent keeps its sessions.
 
+## Iteration 18 — Account sign-in and folding repos  · status: done
+Sign a Claude Code account in and out from the Agents dialog (`claude auth …` with the
+account's `CLAUDE_CONFIG_DIR`); fold a repo in the sidebar. Recorded after the fact:
+docs/iterations/18-signin-fold.md.
+**Done when:** e2e round9.spec: an account signs in from the dialog (state signed-out →
+signed-in, credentials in its own folder, another account untouched) and signs out
+again; a repo folds to a summary line with its session count, "+ Session" still
+reachable, and stays folded after a reload.
+
 ## Iteration 19 — Extra terminals  · status: done
 More than one terminal per session: a server next to its client, a frontend next to its
 backend. Details: docs/iterations/19-extra-terminals.md.

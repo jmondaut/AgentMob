@@ -20,9 +20,9 @@ adapted UX for managing and seeing them."
 
 ## Decisions (not in spec)
 - **Side by side, not tabs.** The point is to *see* the server and the client at once;
-  tabs hide one. The shell area is a row of equal-width terminals (min 160 px, the row
+  tabs hide one. The shell area is a row of equal-width terminals (min 112 px, the row
   scrolls horizontally past that), each with a thin title bar.
-- **Add = "+" on the Shell bar; kill = "✕" on the extra's bar, no confirmation.** Killing
+- **Add = "+" next to the Shell label; kill = "✕" on the extra's bar, no confirmation.** Killing
   a running server is the usual reason to press it; `exit` in the terminal closes it too.
   No header chip: the tile header is already crowded on narrow tiles.
 - **State lives in tmux, not state.json.** Extras are tmux sessions
@@ -42,6 +42,15 @@ adapted UX for managing and seeing them."
   (64 was too low for 9 full tiles); attaching to a `term-N` that doesn't exist fails
   instead of resurrecting a killed terminal; `kill` / `killAll` share the add queue;
   `extras:list` / `extras:kill` require a known session.
+- Independent e2e-verifier: every "Done when" clause met, but it flagged from the narrow-tile
+  screenshot that "+" was missing in 3-per-row tiles. Cause (measured, not guessed): the
+  columns had `min-width: 160px`, so a ~100 px strip scrolled sideways and the "+" at the
+  right edge of the first bar scrolled out of view. Fixed: "+" sits next to the "Shell"
+  label, column minimum lowered to 112 px; tests now check "+" inside the tile at 900 px
+  (pages.spec) and that the strip scrolls but "+" stays in view with 4 columns in a 110 px
+  strip (round10.spec). Not fixed, not mine: xterm's own scrollbar track shows as a grey
+  bar at a pane's edge (it also appears on the agent pane); the preview column's text is
+  cramped in 3-per-row tiles (already the case before this iteration).
 - The smoke test's API tripwire (new top-level `window.agentmob` key) fired as designed.
 
 ## Result
