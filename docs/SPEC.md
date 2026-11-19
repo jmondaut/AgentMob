@@ -102,6 +102,8 @@ pane is running (Stop is then disabled).
   ← → ⟳, editable URL field, "open in Chrome", DevTools.
   - Pasting any URL loads it; `localhost:3200` → `http://localhost:3200`.
   - Browsing never affects the agent or shell panes.
+- **Shift+Enter** in a terminal sends ESC CR (Option+Enter), which Claude Code reads as
+  "new line" instead of "submit" — like its `/terminal-setup` does for iTerm2 / VS Code.
 - **Links in the agent or shell pane**: click → open in this tile's Preview and switch
   to the Preview tab. Cmd/Ctrl+click → open in the real Chrome. Covers plain-text URLs
   and OSC 8 hyperlinks.
@@ -143,3 +145,4 @@ macOS on Apple Silicon. Node via nvm. tmux available.
 - 2026-11-19 — user feedback (iter 13): a waiting session stops pulsing once seen.
 - 2026-11-19 — user feedback (iter 14): the agent chosen for a new session starts.
 - 2026-11-19 — user feedback (iter 15): agent sessions open on the agent pane alone.
+- 2026-11-19 — user feedback (iter 16): Shift+Enter makes a new line in agents.

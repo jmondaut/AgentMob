@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Terminal } from "@xterm/xterm";
+import { keyOverride } from "@shared/keys";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import "@xterm/xterm/css/xterm.css";
@@ -62,9 +63,18 @@ export function TerminalPane({ sessionId, pane, onLink }: Props) {
 
     // Keys typed before the attach finishes are queued, not dropped.
     let queued = "";
-    const input = term.onData((d) => {
+    const send = (d: string) => {
       if (termId) api.write(termId, d);
       else if (queued.length < 64 * 1024) queued += d;
+    };
+    const input = term.onData(send);
+    // Shift+Enter → new line in Claude Code & co. (xterm alone would send a plain CR).
+    term.attachCustomKeyEventHandler((e) => {
+      const seq = keyOverride(e);
+      if (seq === null) return true;
+      e.preventDefault();
+      if (e.type === "keydown") send(seq);
+      return false;
     });
     const resize = new ResizeObserver(() => {
       if (el.clientWidth === 0 || el.clientHeight === 0) return;

@@ -146,6 +146,17 @@ away. Details: docs/iterations/15-feedback-7.md.
 width), both chips open their pane; a link in the agent pane opens the preview; a
 Shell session opens with all three.
 
+## Iteration 16 — Feedback round 8  · status: done
+Shift+Enter in a terminal = new line (ESC CR), not submit. Details:
+docs/iterations/16-feedback-8.md.
+**Done when:** e2e round8.spec: a raw-mode program in the pane receives `033 \r` for
+Shift+Enter and `\r` for Enter.
+
+## Iteration 17 — Custom agents and Claude Code accounts  · status: next
+Agents settings dialog (name, command, environment); Claude Code profiles via
+`CLAUDE_CONFIG_DIR` (work / personal accounts), with the status hook installed per
+profile and help to sign in. See the user's request in docs/iterations/17-*.md.
+
 ## Later (not scheduled)
 Packaging a signed `.app` (electron-builder) · `npm audit` picomatch ReDoS in dev
 tooling (re-check when a fixed version ships) · pty output flow control
