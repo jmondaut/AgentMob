@@ -12,6 +12,7 @@ import { Tile } from "./Tile";
 import { useAppState } from "./useAppState";
 import { useStatus } from "./useStatus";
 import { OverlayContext } from "./overlay";
+import { nextSeen } from "@shared/attention";
 
 const plainMeta = (e: KeyboardEvent) => e.metaKey && !e.altKey && !e.ctrlKey;
 /** Cmd+Enter (SPEC §3 focus mode): one key maximises the focused tile, same key restores. */
@@ -46,6 +47,26 @@ export function App() {
   const onPage = open.slice(current * perPage, (current + 1) * perPage);
   const maximized = onPage.find((s) => s.id === maximizedId) ?? null;
   const placement = gridPlacement(maximized ? 1 : onPage.length);
+
+  // "Seen" waiting sessions (SPEC §3): you're in its tile, on screen, with AgentMob in
+  // front → the pulse stops (the dot stays yellow) until its next wait.
+  const [windowFocused, setWindowFocused] = useState(() => document.hasFocus());
+  useEffect(() => {
+    const on = () => setWindowFocused(true);
+    const off = () => setWindowFocused(false);
+    window.addEventListener("focus", on);
+    window.addEventListener("blur", off);
+    return () => {
+      window.removeEventListener("focus", on);
+      window.removeEventListener("blur", off);
+    };
+  }, []);
+  const onScreen = maximized ? [maximized] : onPage;
+  const looking = windowFocused && focusedId !== null && onScreen.some((s) => s.id === focusedId) ? focusedId : null;
+  const [seenWaiting, setSeenWaiting] = useState<ReadonlySet<string>>(() => new Set());
+  const nextSeenWaiting = nextSeen(seenWaiting, (id) => statuses[id], looking);
+  if (nextSeenWaiting !== seenWaiting) setSeenWaiting(nextSeenWaiting); // render-time update, no effect needed
+  const needsAttention = (id: string) => statuses[id] === "waiting" && !nextSeenWaiting.has(id);
   const pageOf = useCallback(
     (id: string): number | null => {
       const i = open.findIndex((s) => s.id === id);
@@ -159,7 +180,7 @@ export function App() {
 
   const order = state.layout.order;
   const waitingPages = new Set(
-    open.flatMap((s, i) => (statuses[s.id] === "waiting" && pageOfIndex(i, perPage) !== current ? [pageOfIndex(i, perPage)] : [])),
+    open.flatMap((s, i) => (needsAttention(s.id) && pageOfIndex(i, perPage) !== current ? [pageOfIndex(i, perPage)] : [])),
   );
 
   const tileDrop = (target: Session, index: number) => ({
@@ -191,6 +212,7 @@ export function App() {
       <Sidebar
         state={state}
         statuses={statuses}
+        seenWaiting={nextSeenWaiting}
         loaded={loaded}
         notice={notice}
         info={info}
@@ -237,6 +259,7 @@ export function App() {
               <Tile
                 session={s}
                 status={statuses[s.id] ?? "unknown"}
+                seen={nextSeenWaiting.has(s.id)}
                 maximized={maximized?.id === s.id}
                 onFocus={() => setFocusedId(s.id)}
                 onToggleMaximize={() => toggleMaximize(s.id)}

@@ -152,10 +152,11 @@ test("a session waiting on another page marks that page's tab", async () => {
   await expect(page.getByTestId("new-session-dialog")).toBeHidden();
   // A new session opens on its page (page 2: w4, ask).
   await expect(page.getByTestId("grid")).toHaveAttribute("data-page", "1");
-  await runInPane(page, tileFor(page, "ask").getByTestId("pane-agent"), "printf 'Proceed? (y/n) '; read answer", "Proceed? (y/n)");
+  // Leave the page before the question appears: a wait you're looking at is already seen.
+  await runInPane(page, tileFor(page, "ask").getByTestId("pane-agent"), "sleep 2; printf 'Proceed? (y/n) '; read answer", "sleep 2");
+  await tab(page, 0).click();
   await expect(row(page, "ask")).toHaveAttribute("data-status", "waiting", { timeout: 10_000 });
 
-  await tab(page, 0).click();
   await expect(tab(page, 1).getByTestId("page-waiting")).toBeVisible();
   await expect(tab(page, 0).getByTestId("page-waiting")).toHaveCount(0);
   await page.screenshot({ path: join(SCREENS, "pages-waiting-tab.png") });

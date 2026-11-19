@@ -475,3 +475,6 @@ button { font: inherit; color: inherit; }
 }
 .sidebar-resizer:hover, .sidebar-resizer:focus-visible, .sidebar-resizer-dragging { background: var(--accent); opacity: 0.6; outline: none; }
 .sidebar-resizer-dragging ~ * { user-select: none; }
+
+/* Iteration 13: a waiting session you've seen stops pulsing (the dot stays yellow) */
+.status-waiting.status-seen { animation: none; }

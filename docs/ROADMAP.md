@@ -126,6 +126,13 @@ Details: docs/iterations/12-feedback-4.md.
 **Done when:** e2e round4.spec: a long name cut at 240 px shows in full after dragging
 to 560 px, the grid follows, the width survives a reload, clamps at 180, resets.
 
+## Iteration 13 — Feedback round 5  · status: done
+A waiting session you've seen stops pulsing (dot stays yellow) until its next wait.
+Details: docs/iterations/13-feedback-5.md.
+**Done when:** e2e round5.spec: waiting + not looked at pulses and is highlighted;
+clicking into its tile stops both while the status stays waiting; looking away keeps
+it quiet; its next wait pulses again; nothing counts while AgentMob isn't in front.
+
 ## Later (not scheduled)
 Packaging a signed `.app` (electron-builder) · `npm audit` picomatch ReDoS in dev
 tooling (re-check when a fixed version ships) · pty output flow control

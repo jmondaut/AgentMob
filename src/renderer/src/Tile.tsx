@@ -9,6 +9,8 @@ import { TerminalPane } from "./TerminalPane";
 interface Props {
   readonly session: Session;
   readonly status: AgentStatus;
+  /** Waiting, and already seen by the user: no pulse. */
+  readonly seen: boolean;
   readonly maximized: boolean;
   readonly onFocus: () => void;
   readonly onToggleMaximize: () => void;
@@ -20,7 +22,7 @@ interface Props {
 const SHORT: Record<(typeof LAUNCHABLE_AGENTS)[number], string> = { claude: "Claude", copilot: "Copilot", codex: "Codex" };
 
 /** One session: header, agent pane above shell pane on the left, preview on the right. */
-export function Tile({ session, status, maximized, onFocus, onToggleMaximize, onDragStart, onDragEnd }: Props) {
+export function Tile({ session, status, seen, maximized, onFocus, onToggleMaximize, onDragStart, onDragEnd }: Props) {
   const [shellCollapsed, setShellCollapsed] = useState(false);
   const [previewCollapsed, setPreviewCollapsed] = useState(false);
   const [error, setError] = useState("");
@@ -82,7 +84,7 @@ export function Tile({ session, status, maximized, onFocus, onToggleMaximize, on
         }}
         onDragEnd={onDragEnd}
       >
-        <span className={`status-dot status-${status}`} data-testid="tile-status" data-status={status} />
+        <span className={`status-dot status-${status}${seen ? " status-seen" : ""}`} data-testid="tile-status" data-status={status} data-seen={seen} />
         <span className="tile-title" data-testid="tile-title">
           <span className="tile-name">{name}</span>
           <span className="tile-agent"> · {AGENT_LABELS[session.agent]}</span>

@@ -32,6 +32,9 @@ track of which one needs attention.
   its files live (the repo folder or its worktree folder).
   Eye on = tile shown in the grid. Eye off = hidden, keeps running.
   Sessions waiting for input float to the top / flash, especially when hidden.
+  Once seen — you're in its tile (clicked or typing), on screen, with AgentMob in
+  front — the pulse, highlight and page-tab dot stop; the dot stays yellow while it
+  waits. Its next wait asks for attention again.
   Resizable: drag its right edge (or ←/→ on the focused edge), 180–640 px and at most
   60% of the window, remembered; double-click resets to 240 px.
 - **Grid**: open sessions as tiles, in **pages**. "Tiles per page" is a setting
@@ -132,3 +135,4 @@ macOS on Apple Silicon. Node via nvm. tmux available.
 - 2026-11-19 — user feedback (iter 11): native dialogs show AgentMob's icon; repos can
   be removed from AgentMob; History tab for commits.
 - 2026-11-19 — user feedback (iter 12): the sidebar is resizable.
+- 2026-11-19 — user feedback (iter 13): a waiting session stops pulsing once seen.

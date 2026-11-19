@@ -107,6 +107,8 @@ test("heuristic path: a Copilot-like CLI's output drives busy → waiting → id
   const agent = tileFor(page, "feat/copilot").getByTestId("pane-agent");
   await runInPane(page, agent, `${FAKE_AGENT} cycle 3`, "working");
   await expectStatus(page, "feat/copilot", "busy");
+  // Move into another tile: a wait you're looking at is already seen (no highlight).
+  await tileFor(page, "feat/claude").getByTestId("tile-title").click();
   await expect.poll(() => paneFlatText(agent), { timeout: 10_000 }).toContain("(y/n)");
   await expectStatus(page, "feat/copilot", "waiting");
   await expect(row(page, "feat/copilot")).toHaveClass(/session-waiting/);

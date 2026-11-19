@@ -16,6 +16,8 @@ const STATUS_LABEL: Record<AgentStatus, string> = {
 interface Props {
   readonly state: AppState;
   readonly statuses: StatusMap;
+  /** Waiting sessions the user has already seen (SPEC §3): no pulse, no highlight. */
+  readonly seenWaiting: ReadonlySet<string>;
   readonly loaded: boolean;
   readonly notice: string;
   /** Outcome of the last action that went well (e.g. a repo removed). */
@@ -150,8 +152,9 @@ interface RowProps extends Props {
   readonly onRenaming: (on: boolean) => void;
 }
 
-function SessionRow({ session: s, status, page, menuOpen, renaming, onMenu, onRenaming, onSelect, onToggleVisible, onRename, onEnd, onRemove }: RowProps) {
+function SessionRow({ session: s, status, seenWaiting, page, menuOpen, renaming, onMenu, onRenaming, onSelect, onToggleVisible, onRename, onEnd, onRemove }: RowProps) {
   const name = displayName(s);
+  const seen = status === "waiting" && seenWaiting.has(s.id);
   const showBranch = name !== s.branch;
   const item = (testId: string, label: string, hint: string, run: () => void, disabled = false) => (
     <button
@@ -170,16 +173,21 @@ function SessionRow({ session: s, status, page, menuOpen, renaming, onMenu, onRe
   );
   return (
     <div
-      className={`session-row${s.visible ? "" : " session-hidden"}${status === "waiting" ? " session-waiting" : ""}`}
+      className={`session-row${s.visible ? "" : " session-hidden"}${status === "waiting" && !seen ? " session-waiting" : ""}`}
       data-testid="session-row"
       data-session-id={s.id}
       data-branch={s.branch}
       data-name={name}
       data-visible={s.visible}
       data-status={status}
+      data-seen={seen}
       onClick={() => !renaming && onSelect(s)}
     >
-      <span className={`status-dot status-${status}`} title={STATUS_LABEL[status]} data-testid="status-dot" />
+      <span
+        className={`status-dot status-${status}${seen ? " status-seen" : ""}`}
+        title={seen ? `${STATUS_LABEL[status]} (seen)` : STATUS_LABEL[status]}
+        data-testid="status-dot"
+      />
       {renaming ? (
         <input
           className="rename-input"
