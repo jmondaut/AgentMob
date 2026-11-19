@@ -32,6 +32,8 @@ track of which one needs attention.
   its files live (the repo folder or its worktree folder).
   Eye on = tile shown in the grid. Eye off = hidden, keeps running.
   Sessions waiting for input float to the top / flash, especially when hidden.
+  Resizable: drag its right edge (or ←/→ on the focused edge), 180–640 px and at most
+  60% of the window, remembered; double-click resets to 240 px.
 - **Grid**: open sessions as tiles, in **pages**. "Tiles per page" is a setting
   (1–9, default 4). A page's layout grows with its tile count: 1 = full, 2 = side by
   side, 3 = 2 + 1, 4 = 2×2, 5 = 3 + 2, … 9 = 3×3 (fuller rows first, each row's tiles
@@ -129,3 +131,4 @@ macOS on Apple Silicon. Node via nvm. tmux available.
   stopped again; non-git folders can be initialised when added.
 - 2026-11-19 — user feedback (iter 11): native dialogs show AgentMob's icon; repos can
   be removed from AgentMob; History tab for commits.
+- 2026-11-19 — user feedback (iter 12): the sidebar is resizable.

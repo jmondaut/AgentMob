@@ -18,8 +18,10 @@ body { background: var(--bg); color: var(--text); overflow: hidden; }
 button { font: inherit; color: inherit; }
 
 .app {
+  --sidebar-col: min(var(--sidebar-width, 240px), 60vw);
+  position: relative;
   display: grid;
-  grid-template-columns: 240px 1fr;
+  grid-template-columns: var(--sidebar-col) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) 26px;
   height: 100%;
 }
@@ -465,3 +467,11 @@ button { font: inherit; color: inherit; }
 .history-head { flex-shrink: 0; padding: 6px 8px; border-bottom: 1px solid var(--border); font-size: 12px; display: flex; flex-direction: column; gap: 4px; }
 .history-message { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 72px; overflow: auto; line-height: 1.4; }
 .history-files { max-height: 96px; overflow: auto; margin: 0 -8px; }
+
+/* Iteration 12: resizable sidebar (absolutely placed: takes no grid cell) */
+.sidebar-resizer {
+  position: absolute; top: 0; bottom: 26px; left: calc(var(--sidebar-col) - 3px); width: 6px;
+  cursor: col-resize; z-index: 5; touch-action: none;
+}
+.sidebar-resizer:hover, .sidebar-resizer:focus-visible, .sidebar-resizer-dragging { background: var(--accent); opacity: 0.6; outline: none; }
+.sidebar-resizer-dragging ~ * { user-select: none; }

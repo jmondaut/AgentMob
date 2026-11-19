@@ -186,7 +186,10 @@ export async function screenshotWithViews(app: ElectronApplication, path: string
 }
 
 /** The preview webContents of a session (by its partition), as seen from main. */
-export async function previewInfo(app: ElectronApplication, sessionId: string): Promise<{ url: string; text: string; visible: boolean } | null> {
+export async function previewInfo(
+  app: ElectronApplication,
+  sessionId: string,
+): Promise<{ url: string; text: string; visible: boolean; bounds: { x: number; y: number; width: number; height: number } } | null> {
   return app.evaluate(async ({ BrowserWindow, session, WebContentsView }, id) => {
     const ses = session.fromPartition(`persist:agentmob-${id}`);
     const win = BrowserWindow.getAllWindows()[0];
@@ -195,7 +198,7 @@ export async function previewInfo(app: ElectronApplication, sessionId: string): 
     );
     if (!view) return null;
     const text = await view.webContents.executeJavaScript("document.body ? document.body.innerText : ''").catch(() => "");
-    return { url: view.webContents.getURL(), text: String(text), visible: view.getVisible() };
+    return { url: view.webContents.getURL(), text: String(text), visible: view.getVisible(), bounds: view.getBounds() };
   }, sessionId);
 }
 

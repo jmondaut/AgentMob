@@ -78,3 +78,6 @@ wrong (logged in `.artifacts/harness-log.jsonl`).
   listed files); first one: native message boxes only through
   `src/main/appIcon.ts` › `showMessageBox` — because the git init dialog showed
   Electron's icon, and a new direct `dialog.showMessageBox` would bring it back.
+- v10 — iter-12 — `previewInfo()` returns the preview view's bounds — because
+  nothing could prove a native preview layer stays aligned with its DOM slot when
+  the layout around it moves (resizable sidebar).

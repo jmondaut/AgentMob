@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type DragEvent } from "react";
 import type { Repo, Session } from "@shared/types";
 import { gridPlacement, indexForPage, openSessions, pageCount, pageOfIndex } from "@shared/layout";
 import { DRAG_MIME } from "./drag";
@@ -7,6 +7,7 @@ import { HelpDialog } from "./HelpDialog";
 import { PageBar } from "./PageBar";
 import { RemoveSessionDialog, type RemoveMode } from "./RemoveSessionDialog";
 import { Sidebar } from "./Sidebar";
+import { SidebarResizer, useSidebarWidth } from "./SidebarResizer";
 import { Tile } from "./Tile";
 import { useAppState } from "./useAppState";
 import { useStatus } from "./useStatus";
@@ -33,6 +34,8 @@ export function App() {
   const [dropOver, setDropOver] = useState<string | null>(null);
   const [removing, setRemoving] = useState<{ session: Session; mode: RemoveMode } | null>(null);
   const [help, setHelp] = useState(false);
+  const [sidebarWidth, setSidebarWidth] = useSidebarWidth();
+  const [resizingSidebar, setResizingSidebar] = useState(false);
   /** Focus mode follows a session clicked in the sidebar once it's on screen. */
   const maximizeNext = useRef<string | null>(null);
 
@@ -182,8 +185,9 @@ export function App() {
   return (
     // Previews are native layers above the DOM: hide them under dialogs and while
     // dragging, so drop targets get the mouse.
-    <OverlayContext.Provider value={dialogRepo !== null || removing !== null || help || dragId !== null}>
-    <div className="app" data-testid="app-root">
+    <OverlayContext.Provider value={dialogRepo !== null || removing !== null || help || dragId !== null || resizingSidebar}>
+    <div className="app" data-testid="app-root" style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}>
+      <SidebarResizer width={sidebarWidth} onWidth={setSidebarWidth} onDragging={setResizingSidebar} />
       <Sidebar
         state={state}
         statuses={statuses}

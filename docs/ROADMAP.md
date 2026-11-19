@@ -120,6 +120,12 @@ Details: docs/iterations/11-feedback-3.md.
 branch commits marked, shows each commit's files and diff, picks up a new commit;
 removing a repo stops its panes, keeps worktree + branch, and re-adding restores it.
 
+## Iteration 12 — Feedback round 4  · status: done
+Resizable sidebar (drag its edge, arrow keys, double-click resets; remembered).
+Details: docs/iterations/12-feedback-4.md.
+**Done when:** e2e round4.spec: a long name cut at 240 px shows in full after dragging
+to 560 px, the grid follows, the width survives a reload, clamps at 180, resets.
+
 ## Later (not scheduled)
 Packaging a signed `.app` (electron-builder) · `npm audit` picomatch ReDoS in dev
 tooling (re-check when a fixed version ships) · pty output flow control
