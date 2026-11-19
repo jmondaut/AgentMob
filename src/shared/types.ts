@@ -326,8 +326,9 @@ export interface AgentmobApi {
   readonly accounts: {
     /** Is this Claude Code account (agent id) signed in? Runs `claude auth status` with its folder. */
     status(agentId: string): Promise<Result<AccountAuth>>;
-    /** `claude auth login` for the account: opens the browser, resolves when it ends. */
-    login(agentId: string): Promise<Result<AccountAuth>>;
+    /** `claude auth login` for the account, after a confirmation dialog: opens the browser,
+     *  resolves when it ends. `null` = declined. */
+    login(agentId: string): Promise<Result<AccountAuth> | null>;
     /** Stops a login in progress. */
     cancelLogin(agentId: string): Promise<Result<null>>;
     /** `claude auth logout` for the account, after a confirmation dialog. `null` = declined. */

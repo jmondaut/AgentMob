@@ -231,6 +231,7 @@ function SignIn({ agentId }: { readonly agentId: string }) {
     setSigningIn(true);
     const res = await window.agentmob.accounts.login(agentId);
     setSigningIn(false);
+    if (!res) return; // declined in the confirmation dialog
     if (res.ok) setAuth(res.value);
     else setError(res.error);
   };

@@ -205,7 +205,23 @@ export function registerIpc(deps: Deps): void {
 
   // Claude Code sign-in per account: main resolves the folder from the agent id.
   handle(IPC.accountsStatus, (_e, id) => (isAgentId(id) ? accounts.status(id) : fail("bad request")));
-  handle(IPC.accountsLogin, (_e, id) => (isAgentId(id) ? accounts.login(id) : fail("bad request")));
+  // Sign-in asks first (like sign-out and the hook install): it opens the browser and writes
+  // a login into the account's folder. The dialog is shown by main, so a page can't skip it.
+  handle(IPC.accountsLogin, async (_e, id) => {
+    const win = deps.getWindow();
+    if (!isAgentId(id)) return fail("bad request");
+    const agent = sessions.agent(id);
+    if (!win || !agent) return null;
+    const { response } = await showMessageBox(win, {
+      type: "question",
+      buttons: ["Sign in", "Cancel"],
+      defaultId: 0,
+      cancelId: 1,
+      message: `Sign in to “${agent.name}”?`,
+      detail: `Runs “claude auth login” for ${agent.claudeConfigDir ?? "the default account"} and opens your browser to finish. The login is saved in that folder by Claude Code itself; AgentMob never sees it.`,
+    });
+    return response === 0 ? accounts.login(id) : null;
+  });
   handle(IPC.accountsCancelLogin, (_e, id) => (isAgentId(id) ? accounts.cancelLogin(id) : fail("bad request")));
   handle(IPC.accountsLogout, async (_e, id) => {
     const win = deps.getWindow();

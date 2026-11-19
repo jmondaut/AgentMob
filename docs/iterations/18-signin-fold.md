@@ -39,8 +39,10 @@
   `env X=1 claude` were accepted: the doc said refused, the code and a test said otherwise);
   a missing `claude` gives a clear message instead of a PATH search by execFile; stdin of the
   child is closed; a pending login is cancelled on quit.
-  **Not changed (open, for the user to decide):** (a) Sign in runs without a confirmation
-  dialog, unlike sign-out and the hook install; (b) the child inherits all of `process.env`
+  **Then done on the user's request:** sign-in now asks first with a native dialog from main
+  (like sign-out and the hook install), naming the account and folder; declining changes
+  nothing (`accounts:login` returns `null`); e2e covers decline and confirm.
+  **Not changed (open, for the user to decide):** (b) the child inherits all of `process.env`
   (API keys, `CLAUDE_CODE_OAUTH_TOKEN`; a token there also makes status report "signed in");
   (c) an existing account folder keeps its permissions (only new ones are created 0700);
   (d) sign-out reads the agent again after its dialog, so the dialog text could in theory
@@ -52,5 +54,5 @@
 ## Result
 - Shipped: `accounts.ts`, `core/auth.ts` (+ `auth.test.ts`), IPC/preload `accounts`,
   `SignIn` in `AgentsDialog.tsx`, fold in `Sidebar.tsx`, e2e in `round9.spec.ts`.
-- Deferred: the open points (a)–(e) above and a manual try with a real account.
+- Deferred: the open points (b)–(e) above and a manual try with a real account.
 - Harness changes: none.

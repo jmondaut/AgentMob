@@ -57,6 +57,18 @@ async function recordMessageBox(app: ElectronApplication) {
     });
   });
 }
+/** Answers the next message boxes with `response` and records the last one's title and detail. */
+async function answerAndRecordMessageBox(app: ElectronApplication, response: number) {
+  await app.evaluate(({ dialog: d }, r) => {
+    Object.assign(d, {
+      showMessageBox: async (_w: unknown, opts: { message?: string; detail?: string }) => {
+        (globalThis as unknown as { lastMessage: string }).lastMessage = `${opts.message ?? ""}\n${opts.detail ?? ""}`;
+        return { response: r, checkboxChecked: false };
+      },
+    });
+  }, response);
+}
+const lastMessage = (app: ElectronApplication) => app.evaluate(() => (globalThis as unknown as { lastMessage?: string }).lastMessage ?? "");
 const lastDetail = (app: ElectronApplication) => app.evaluate(() => (globalThis as unknown as { lastDetail?: string }).lastDetail ?? "");
 
 async function create(page: Page, branch: string, agentId: string) {
@@ -127,8 +139,16 @@ test("an account signs in from the dialog, saved in its own folder, and signs ou
   const row = agentRow(page, "claude-work");
   const signin = row.getByTestId("agent-signin");
   await expect(signin).toHaveAttribute("data-state", "signed-out");
+  // Declining the confirmation signs nothing in.
+  await answerMessageBox(app, 1);
+  await row.getByTestId("agent-login").click();
+  await expect(signin).toHaveAttribute("data-state", "signed-out");
+  expect(() => statSync(join(home, ".claude-work", ".credentials.json"))).toThrow();
+  // Confirming does. The dialog names the account and the folder.
+  await answerAndRecordMessageBox(app, 0);
   await row.getByTestId("agent-login").click();
   await expect(signin).toHaveAttribute("data-state", "signed-in");
+  expect(await lastMessage(app)).toMatch(/Sign in to .*Claude \(work\).*claude auth login.*\.claude-work/s);
   await expect(signin).toContainText("test@example.com");
   expect(statSync(join(home, ".claude-work", ".credentials.json")).isFile()).toBe(true);
   // Another account stays signed out.

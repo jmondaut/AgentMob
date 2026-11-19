@@ -25,7 +25,8 @@ track of which one needs attention.
   `CLAUDE_CONFIG_DIR` set to the account's folder (resolved from the agent id inside
   the home folder, created 0700, its name still checked after following links; only the
   `claude` program itself — bare name or an absolute path ending in `/claude` — is supported), so the
-  login lands in that folder. AgentMob never sees a credential; sign-out asks first.
+  login lands in that folder. AgentMob never sees a credential; sign-in and sign-out each
+  ask first (native dialog from main, naming the account and its folder).
   Removing an agent never removes sessions.
 
 ## 3. Layout (from the user's sketch)
