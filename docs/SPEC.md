@@ -23,7 +23,8 @@ track of which one needs attention.
   settings.json from the dialog (consent asked by main). The dialog also **signs the
   account in and out**: main runs `claude auth status|login|logout` with
   `CLAUDE_CONFIG_DIR` set to the account's folder (resolved from the agent id inside
-  the home folder, created 0700; only a plain `claude` command is supported), so the
+  the home folder, created 0700, its name still checked after following links; only the
+  `claude` program itself — bare name or an absolute path ending in `/claude` — is supported), so the
   login lands in that folder. AgentMob never sees a credential; sign-out asks first.
   Removing an agent never removes sessions.
 

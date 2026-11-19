@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, realpathSync, rmSync, statSync, writeFileSync } 
 import { isAbsolute, join, relative } from "node:path";
 import type { AccountAuth, AgentConfig, Result } from "@shared/types";
 import { authBinary, parseAuthStatus } from "./core/auth";
+import { isClaudeFolderName } from "./core/presets";
 import { findExecutable, searchDirs } from "./which";
 
 const LOGIN_TIMEOUT_MS = 5 * 60_000;
@@ -45,19 +46,24 @@ export class Accounts {
     }
     const rel = relative(this.opts.home, dir);
     if (rel === "" || rel.startsWith("..") || isAbsolute(rel)) return fail(`${agent.claudeConfigDir} leads outside your home folder: AgentMob won't sign in there.`);
+    // The name rule was checked on the typed path; a symlink (~/.claude-x -> ~/.ssh) must not dodge it.
+    if (!isClaudeFolderName(dir)) return fail(`${agent.claudeConfigDir} is a link to ${dir}, which isn't a Claude Code folder (its name must start with ".claude"): AgentMob won't sign in there.`);
     return { ok: true, value: { binary, dir } };
   }
 
-  private run(binary: string, args: string[], dir: string | null, timeout: number, track?: string): Promise<{ stdout: string; ok: boolean }> {
+  private run(binary: string, args: string[], dir: string | null, timeout: number, track?: string): Promise<{ stdout: string; ok: boolean; missing?: true }> {
     const env = { ...process.env };
     if (dir) env.CLAUDE_CONFIG_DIR = dir;
     else delete env.CLAUDE_CONFIG_DIR;
     const bin = binary.includes("/") ? binary : findExecutable(binary, [...searchDirs(process.env.PATH), join(this.opts.home, ".local/bin")]);
+    // Not found: say so, don't let execFile search a PATH that may hold relative entries.
+    if (bin === binary && !binary.includes("/")) return Promise.resolve({ stdout: "", ok: false, missing: true });
     return new Promise((resolve) => {
       const child = execFile(bin, args, { env, timeout, maxBuffer: 1 << 20, stdio: ["ignore", "pipe", "pipe"] } as never, (err, stdout) => {
         if (track && this.logins.get(track) === child) this.logins.delete(track);
         resolve({ stdout: String(stdout), ok: !err });
       });
+      child.stdin?.end(); // never wait for input (a paste-code prompt would hang until the timeout)
       if (track) this.logins.set(track, child);
     });
   }
@@ -86,9 +92,18 @@ export class Accounts {
       return { ok: true, value: this.fakeStatus(dir) };
     }
     const out = await this.run(binary, ["auth", "login"], dir, LOGIN_TIMEOUT_MS, agentId);
+    if (out.missing) return fail(`Couldn't find the "${binary}" command. Install Claude Code, or start it once from a terminal to check it runs.`);
     const status = await this.status(agentId);
     if (status.ok && status.value.loggedIn) return status;
     return fail(out.ok ? "Sign-in didn't finish." : "Sign-in was cancelled or didn't finish.");
+  }
+
+  /** App quit: don't leave `claude auth login` (and its browser callback server) running. */
+  cancelAll(): void {
+    for (const [id, p] of this.logins) {
+      if (p !== "fake") p.kill();
+      this.logins.delete(id);
+    }
   }
 
   cancelLogin(agentId: string): Result<null> {

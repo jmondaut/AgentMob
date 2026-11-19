@@ -32,6 +32,11 @@ export function commandError(command: unknown): string | null {
   return null;
 }
 
+/** `~/.claude`, `~/.claude-work`, `~/claude-personal`: a folder named for Claude Code. */
+export function isClaudeFolderName(dir: string): boolean {
+  return /^\.?claude/.test(basename(dir));
+}
+
 /**
  * A Claude Code account folder: `~` expanded, absolute, normalised, inside the home
  * folder and not the home folder itself (CLAUDE_CONFIG_DIR; SPEC §2).
@@ -49,7 +54,7 @@ export function resolveConfigDir(input: string, home: string): Result<string> {
   const rel = relative(home, dir);
   if (rel === "" || rel.startsWith("..") || isAbsolute(rel)) return err(`the account folder must be inside ${home} (e.g. ~/.claude-work)`);
   // A Claude Code folder by name: never ~/.ssh, ~/Documents… by mistake.
-  if (!/^\.?claude/.test(basename(dir))) return err('an account folder\'s name starts with ".claude" (e.g. ~/.claude-work)');
+  if (!isClaudeFolderName(dir)) return err('an account folder\'s name starts with ".claude" (e.g. ~/.claude-work)');
   return ok(dir);
 }
 

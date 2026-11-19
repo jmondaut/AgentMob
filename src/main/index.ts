@@ -189,6 +189,7 @@ void app.whenReady().then(async () => {
     diff.unwatchAll();
     statusServer.close();
     terminals.closeAll();
+    accounts.cancelAll();
   });
 });
 

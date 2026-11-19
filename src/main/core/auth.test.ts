@@ -20,8 +20,15 @@ describe("authBinary", () => {
     expect(authBinary("claude --model opus")).toBe("claude");
     expect(authBinary("/opt/homebrew/bin/claude")).toBe("/opt/homebrew/bin/claude");
   });
-  it("refuses shell syntax", () => {
-    expect(authBinary("env X=1 claude")).toBe("env");
+  it("refuses wrappers, shell syntax, relative paths and other programs", () => {
+    expect(authBinary("env X=1 claude")).toBeNull();
+    expect(authBinary("./claude")).toBeNull();
+    expect(authBinary("bin/claude")).toBeNull();
+    expect(authBinary("../claude")).toBeNull();
+    expect(authBinary("/tmp/../bin/claude")).toBeNull();
+    expect(authBinary("/tmp/evil")).toBeNull();
+    expect(authBinary("/opt/homebrew/bin/claude-wrapper")).toBeNull();
+    expect(authBinary("node claude")).toBeNull();
     expect(authBinary("$(evil) claude")).toBeNull();
     expect(authBinary("~/bin/claude")).toBeNull();
     expect(authBinary("")).toBeNull();

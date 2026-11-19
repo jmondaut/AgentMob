@@ -17,11 +17,17 @@ export function parseAuthStatus(stdout: string): AccountAuth {
 }
 
 /**
- * The binary an agent's command starts with, when it is a plain program name or
- * absolute path (no shell syntax): `claude`, `/opt/homebrew/bin/claude`. A wrapper
- * (`env X=1 claude`, `~/bin/x | y`) returns null — AgentMob won't guess how to sign in.
+ * The program an agent's command starts with, when it is Claude Code itself: the bare
+ * name `claude` (found on PATH by main) or an absolute path ending in `/claude`
+ * (`/opt/homebrew/bin/claude`). Anything else — a wrapper (`env X=1 claude`), shell
+ * syntax, `~`, a relative path (`./claude`, which would run whatever is in the app's
+ * working directory), `.`/`..` segments, another program — returns null, and AgentMob
+ * won't guess how to sign in with it.
  */
 export function authBinary(command: string): string | null {
   const first = command.trim().split(/\s+/)[0] ?? "";
-  return /^[A-Za-z0-9_./+-]+$/.test(first) ? first : null;
+  if (!/^[A-Za-z0-9_./+-]+$/.test(first)) return null;
+  if (first === "claude") return first;
+  if (!first.startsWith("/") || !first.endsWith("/claude")) return null;
+  return first.split("/").some((seg) => seg === "." || seg === "..") ? null : first;
 }

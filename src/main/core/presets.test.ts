@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_AGENTS } from "@shared/agents";
 import type { AgentConfig } from "@shared/types";
-import { accountFolderKind, commandError, isAgentId, isSessionAgent, launchCommand, loadAgents, parseAgentList, parsePresetOverrides, resolveConfigDir, shQuote } from "./presets";
+import { accountFolderKind, commandError, isAgentId, isClaudeFolderName, isSessionAgent, launchCommand, loadAgents, parseAgentList, parsePresetOverrides, resolveConfigDir, shQuote } from "./presets";
 
 const HOME = "/Users/me";
 const work = { id: "claude-work", name: "Claude (work)", command: "claude", kind: "claude", claudeConfigDir: "~/.claude-work" };
@@ -121,5 +121,12 @@ describe("parsePresetOverrides", () => {
     });
     expect(parsePresetOverrides("not json")).toEqual({});
     expect(parsePresetOverrides(undefined)).toEqual({});
+  });
+});
+
+describe("isClaudeFolderName", () => {
+  it("accepts Claude-named folders and refuses the rest", () => {
+    for (const d of ["/h/.claude", "/h/.claude-work", "/h/claude-personal"]) expect(isClaudeFolderName(d)).toBe(true);
+    for (const d of ["/h/.ssh", "/h/Documents", "/h/my.claude"]) expect(isClaudeFolderName(d)).toBe(false);
   });
 });
