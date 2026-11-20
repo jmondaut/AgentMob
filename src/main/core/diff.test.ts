@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chooseBase, diffTarget, isRelevantChange, isSafeRelativePath, looksBinary, mergeFileLists, parseNameStatusZ, parseUntrackedZ } from "./diff";
+import { chooseBase, defaultStartBranch, diffTarget, isRelevantChange, isSafeRelativePath, looksBinary, mergeFileLists, parseNameStatusZ, parseUntrackedZ } from "./diff";
 
 describe("chooseBase", () => {
   it("prefers origin/HEAD, as a local branch when one exists", () => {
@@ -78,5 +78,16 @@ describe("diffTarget", () => {
   });
   it("without any base: uncommitted only", () => {
     expect(diffTarget(null, null, null).scope).toBe("uncommitted");
+  });
+});
+
+describe("defaultStartBranch", () => {
+  it("is main, then master, whatever the remote default is", () => {
+    expect(defaultStartBranch(["develop", "main", "master"], "develop")).toBe("main");
+    expect(defaultStartBranch(["develop", "master"], "develop")).toBe("master");
+  });
+  it("falls back to the diff base when there is neither", () => {
+    expect(defaultStartBranch(["develop", "trunk"], "develop")).toBe("develop");
+    expect(defaultStartBranch([], null)).toBeNull();
   });
 });

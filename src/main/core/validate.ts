@@ -38,7 +38,11 @@ export function parseCreateSession(x: unknown): Result<CreateSessionRequest> {
   if (!isSessionAgent(agent)) return err("unknown agent");
   if (kind === "new-branch" || kind === "existing-branch") {
     if (typeof x.branch !== "string" || x.branch.length > 200) return err("branch must be a string");
-    return ok({ kind, repoPath, branch: x.branch, agent });
+    if (kind === "existing-branch") return ok({ kind, repoPath, branch: x.branch, agent });
+    const { startPoint, update } = x;
+    if (startPoint !== undefined && (typeof startPoint !== "string" || startPoint.length > 200)) return err("startPoint must be a string");
+    if (update !== undefined && typeof update !== "boolean") return err("update must be a boolean");
+    return ok({ kind, repoPath, branch: x.branch, agent, ...(startPoint ? { startPoint } : {}), ...(update ? { update } : {}) });
   }
   if (kind === "existing") {
     if (!isAbsolutePath(x.worktreePath)) return err("worktreePath must be an absolute path");

@@ -23,6 +23,15 @@ export function chooseBase(remoteHead: string | null, localBranches: readonly st
   return mainWorktreeBranch;
 }
 
+/**
+ * The branch a new session starts from by default: always `main`, else `master` (whatever
+ * the remote's default branch says), else `fallback` (the diff base) for unusual repos.
+ */
+export function defaultStartBranch(localBranches: readonly string[], fallback: string | null): string | null {
+  for (const c of ["main", "master"]) if (localBranches.includes(c)) return c;
+  return fallback;
+}
+
 export interface DiffTarget {
   /** What the diff starts from: the merge base with this ref, or HEAD itself. */
   readonly from: { readonly mergeBaseWith: string } | "HEAD";

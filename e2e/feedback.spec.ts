@@ -60,6 +60,10 @@ test("new session: new branch shows its folder; an existing branch gets one; tak
   await page.getByTestId("new-session").click();
   await page.getByTestId("branch-input").fill("feat/x");
   await expect(page.getByTestId("folder-preview")).toContainText(join(repoRoot, "demo-worktrees", "feat-x"));
+  // New branches start from the default branch, and the remote update is on unless unchecked.
+  await expect(page.getByTestId("start-select")).toHaveValue("main");
+  await expect(page.getByTestId("update-check")).toBeChecked();
+  await page.screenshot({ path: join(SCREENS, "new-session-start-from.png") });
   // A branch that exists can't be "new": the dialog says where to find it.
   await page.getByTestId("branch-input").fill("feat/old");
   await expect(page.getByTestId("branch-taken")).toBeVisible();

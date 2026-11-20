@@ -10,7 +10,8 @@ import { isShellCommand } from "./core/tmux";
 import { branchNameError, sessionIdFor, worktreePathFor } from "./core/sessions";
 import { setVisibility, syncSessions, type DiscoveredRepo } from "./core/sync";
 import { MAX_OPEN_SESSIONS, moveInOrder } from "@shared/layout";
-import { addWorktree, branchExists, git, listWorktrees, mainWorktreeOf, repoState } from "./git";
+import { addWorktree, baseBranchFor, branchExists, git, listWorktrees, mainWorktreeOf, repoState, prepareStart } from "./git";
+import { defaultStartBranch } from "./core/diff";
 import { isUnsafeInitRoot } from "./core/repoInit";
 import { MAX_NAME_LENGTH, normalizeName } from "@shared/names";
 import { paneSpec, type PaneOptions } from "./panes";
@@ -123,7 +124,8 @@ export class Sessions {
       const out = await git(repoPath, ["for-each-ref", "--format=%(refname:short)", "--sort=-committerdate", "refs/heads"]);
       const at = new Map((await listWorktrees(repoPath)).filter((w) => w.branch).map((w) => [w.branch as string, w.path]));
       const names = out.split("\n").map((b) => b.trim()).filter(Boolean).slice(0, 500);
-      return ok(names.map((name) => ({ name, checkedOutAt: at.get(name) ?? null })));
+      const base = defaultStartBranch(names, await baseBranchFor(repoPath, repoPath));
+      return ok(names.map((name) => ({ name, checkedOutAt: at.get(name) ?? null, ...(name === base ? { isDefault: true as const } : {}) })));
     } catch (e) {
       return fail(message(e));
     }
@@ -169,7 +171,16 @@ export class Sessions {
         }
         worktreePath = worktreePathFor(req.repoPath, req.branch);
         if (existsSync(worktreePath)) return fail(`${worktreePath} already exists`);
-        await addWorktree(req.repoPath, worktreePath, req.branch);
+        let start: string | undefined;
+        if (req.kind === "new-branch" && req.startPoint) {
+          if (!(await branchExists(req.repoPath, req.startPoint))) return fail(`There's no branch named ${req.startPoint} to start from.`);
+          try {
+            start = await prepareStart(req.repoPath, req.startPoint, req.update === true);
+          } catch (e) {
+            return fail(`Couldn't update ${req.startPoint} from the remote (${message(e)}). Uncheck "Update first" to start from the local copy.`);
+          }
+        }
+        await addWorktree(req.repoPath, worktreePath, req.branch, start);
       } else {
         worktreePath = req.worktreePath;
         const listed = (await listWorktrees(req.repoPath)).some((w) => w.path === worktreePath && !w.bare);

@@ -26,12 +26,16 @@ export function NewSessionDialog({ repo, sessions, agents, onClose, onOpen, onNo
   const [existing, setExisting] = useState("");
   const [agent, setAgent] = useState<AgentKind>(agents[0]?.id ?? SHELL_AGENT);
   const [branches, setBranches] = useState<BranchInfo[]>([]);
+  const [start, setStart] = useState("");
+  const [update, setUpdate] = useState(true);
   const [folder, setFolder] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
   const free = branches.filter((b) => b.checkedOutAt === null);
   const chosen = mode === "new-branch" ? branch.trim() : existing || free[0]?.name || "";
+  // New branches start from the repo's default branch (main/master…) unless the user picks another.
+  const startFrom = start || branches.find((b) => b.isDefault)?.name || branches[0]?.name || "";
   const mine = sessions.filter((s) => s.repoPath === repo.path);
 
   useEffect(() => {
@@ -73,7 +77,11 @@ export function NewSessionDialog({ repo, sessions, agents, onClose, onOpen, onNo
     e.preventDefault();
     setBusy(true);
     setError("");
-    const res = await window.agentmob.sessions.create({ kind: mode, repoPath: repo.path, branch: chosen, agent });
+    const res = await window.agentmob.sessions.create(
+      mode === "new-branch"
+        ? { kind: mode, repoPath: repo.path, branch: chosen, agent, ...(startFrom ? { startPoint: startFrom, update } : {}) }
+        : { kind: mode, repoPath: repo.path, branch: chosen, agent },
+    );
     if (!res.ok) {
       setBusy(false);
       setError(res.error);
@@ -134,11 +142,31 @@ export function NewSessionDialog({ repo, sessions, agents, onClose, onOpen, onNo
           </label>
         )}
 
+        {mode === "new-branch" && branches.length > 0 && (
+          <>
+            <label className="field">
+              Start from
+              <select value={startFrom} onChange={(e) => setStart(e.target.value)} data-testid="start-select">
+                {branches.map((b) => (
+                  <option key={b.name} value={b.name}>
+                    {b.name}
+                    {b.isDefault ? " (default)" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="checkbox-field">
+              <input type="checkbox" checked={update} onChange={(e) => setUpdate(e.target.checked)} data-testid="update-check" />
+              Update <strong>{startFrom}</strong> from the remote first (fetch + fast-forward)
+            </label>
+          </>
+        )}
+
         {chosen && !taken && (
           <p className="dialog-text" data-testid="folder-preview">
             {mode === "new-branch" ? (
               <>
-                Creates the branch <strong>{chosen}</strong> from the repo's current commit, in a new folder:
+                Creates the branch <strong>{chosen}</strong> from <strong>{startFrom || "the repo's current commit"}</strong>, in a new folder:
               </>
             ) : (
               <>

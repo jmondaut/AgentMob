@@ -92,11 +92,59 @@ export async function branchExists(repoPath: string, branch: string): Promise<bo
 }
 
 /** `git worktree add` for `branch` at `path`: checks it out if it exists, else creates it from HEAD. */
-export async function addWorktree(repoPath: string, path: string, branch: string): Promise<void> {
+export async function addWorktree(repoPath: string, path: string, branch: string, startPoint?: string): Promise<void> {
   const bad = branchNameError(branch); // also checked by callers; never reach git without it
   if (bad) throw new GitError(bad);
   const args = (await branchExists(repoPath, branch))
     ? ["worktree", "add", "--", path, branch]
-    : ["worktree", "add", "-b", branch, "--", path];
+    : ["worktree", "add", "-b", branch, "--", path, ...(startPoint ? [startPoint] : [])];
   await git(repoPath, args, 60_000);
+}
+
+/** The remote-tracking ref `base` follows: its configured upstream, else `origin/<base>` if that exists. */
+async function upstreamOf(repoPath: string, base: string): Promise<string> {
+  const configured = (await git(repoPath, ["rev-parse", "--abbrev-ref", `${base}@{upstream}`]).catch(() => "")).trim();
+  if (configured) return configured;
+  const guess = `origin/${base}`;
+  return git(repoPath, ["show-ref", "--verify", "--quiet", `refs/remotes/${guess}`]).then(
+    () => guess,
+    () => "",
+  );
+}
+
+const isAncestor = (repoPath: string, a: string, b: string) =>
+  git(repoPath, ["merge-base", "--is-ancestor", a, b]).then(
+    () => true,
+    () => false,
+  );
+
+/**
+ * The ref a new branch should start from, after pulling `base` (SPEC: new session).
+ * With `update`: fetch the remote `base` tracks (else origin), then fast-forward the local
+ * `base` to its upstream — in the folder that has it checked out, or by moving the ref when
+ * it is checked out nowhere. A branch with local commits (ahead or diverged) is never
+ * rewritten and is used as is. If the fast-forward can't be applied (dirty folder), the
+ * upstream commit itself is returned, so the new branch is up to date regardless.
+ * Without `update`: just `base`. Repos with no remote have nothing to pull.
+ */
+export async function prepareStart(repoPath: string, base: string, update: boolean): Promise<string> {
+  if (!update) return base;
+  const remotes = (await git(repoPath, ["remote"])).split("\n").map((r) => r.trim()).filter(Boolean);
+  const tracked = (await git(repoPath, ["for-each-ref", "--format=%(upstream:remotename)", `refs/heads/${base}`]).catch(() => "")).trim();
+  const remote = tracked || (remotes.includes("origin") ? "origin" : "");
+  if (!remote) return base;
+  await git(repoPath, ["fetch", "--quiet", remote], 120_000);
+  const upstream = await upstreamOf(repoPath, base);
+  if (!upstream) return base; // not on the remote: a local-only branch
+  if (!(await isAncestor(repoPath, base, upstream))) return base; // ahead or diverged: keep local commits
+  const at = (await listWorktrees(repoPath)).find((w) => w.branch === base);
+  if (at) {
+    const ff = await git(at.path, ["merge", "--ff-only", "--quiet", upstream]).then(
+      () => true,
+      () => false,
+    );
+    return ff ? base : upstream; // dirty folder: branch from the upstream commit
+  }
+  await git(repoPath, ["branch", "-f", base, upstream]);
+  return base;
 }

@@ -81,7 +81,16 @@ export interface AppState {
 }
 
 export type CreateSessionRequest =
-  | { readonly kind: "new-branch"; readonly repoPath: string; readonly branch: string; readonly agent: AgentKind }
+  | {
+      readonly kind: "new-branch";
+      readonly repoPath: string;
+      readonly branch: string;
+      readonly agent: AgentKind;
+      /** Local branch the new one starts from; omitted = the repo folder's current commit. */
+      readonly startPoint?: string;
+      /** Fetch from origin and fast-forward `startPoint` before branching. */
+      readonly update?: boolean;
+    }
   /** A new worktree folder for a branch that exists but isn't checked out anywhere. */
   | { readonly kind: "existing-branch"; readonly repoPath: string; readonly branch: string; readonly agent: AgentKind }
   | { readonly kind: "existing"; readonly repoPath: string; readonly worktreePath: string; readonly agent: AgentKind };
@@ -90,6 +99,8 @@ export interface BranchInfo {
   readonly name: string;
   /** Worktree folder that has it checked out, or null. */
   readonly checkedOutAt: string | null;
+  /** The repo's default branch (main/master…): what a new branch starts from by default. */
+  readonly isDefault?: true;
 }
 
 export type Result<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: string };
