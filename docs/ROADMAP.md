@@ -179,6 +179,10 @@ each runs its own command; the list survives a reload (read from tmux); "✕" an
 close one and kill its tmux session; the lowest free number is reused; at most 6;
 Ending the session stops them all.
 
+## Planned (not scheduled) — per-repo coordinator
+An agent per repo, woken by finished / asked-question triggers, drafting replies the
+user approves (auto mode optional). Decisions and scope: docs/plans/coordinator.md.
+
 ## Later (not scheduled)
 Packaging a signed `.app` (electron-builder) · `npm audit` picomatch ReDoS in dev
 tooling (re-check when a fixed version ships) · pty output flow control

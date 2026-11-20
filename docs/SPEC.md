@@ -188,3 +188,6 @@ macOS on Apple Silicon. Node via nvm. tmux available.
   "+" to add, "✕" to kill); UX chosen by the assistant, see iteration 19.
 - 2026-11-19 — (iter 18, recorded afterwards) Claude Code account sign-in / sign-out
   from the Agents dialog; repos fold in the sidebar.
+- 2026-11-20 — user: future plan, not scheduled: a per-repo coordinator (agent chosen
+  freely by the user, event-driven, replies approved by default, optional auto mode,
+  phases 1–2 only). Decisions in docs/plans/coordinator.md.
