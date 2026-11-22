@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type ElectronApplication, type Locator, type Page } from "@playwright/test";
 import {
   killTestTmux,
   launchApp,
@@ -48,6 +48,20 @@ const row = (page: Page, branch: string): Locator => page.locator(`[data-testid=
 const tileFor = (page: Page, branch: string): Locator =>
   page.locator(`[data-testid=tile][data-branch="${branch}"]`);
 const dialog = (page: Page) => page.getByTestId("remove-dialog");
+
+/** Answers the next native message box with `response` and records what it asked. */
+async function answerMessageBox(app: ElectronApplication, response: number) {
+  await app.evaluate(({ dialog: d }, r) => {
+    Object.assign(d, {
+      showMessageBox: async (_win: unknown, opts: { message: string; detail?: string }) => {
+        (globalThis as unknown as { lastBox: unknown }).lastBox = { message: opts.message, detail: opts.detail ?? "" };
+        return { response: r, checkboxChecked: false };
+      },
+    });
+  }, response);
+}
+const lastBox = (app: ElectronApplication) =>
+  app.evaluate(() => (globalThis as unknown as { lastBox?: { message: string; detail: string } }).lastBox ?? null);
 
 async function newSession(page: Page, branch: string): Promise<string> {
   await page.getByTestId("new-session").click();
@@ -109,7 +123,7 @@ test("the repository's own folder can be stopped, never deleted", async () => {
 });
 
 test("a dirty worktree needs a stash and an ignored-files confirmation; nothing is lost", async () => {
-  const { page } = ctx;
+  const { app, page } = ctx;
   const id = await newSession(page, "feat/dirty");
   const wt = wtPath("feat-dirty");
   writeFileSync(join(wt, "README.md"), "# demo\nchanged\n");
@@ -131,6 +145,15 @@ test("a dirty worktree needs a stash and an ignored-files confirmation; nothing 
   await page.getByTestId("opt-stash").check();
   await page.getByTestId("opt-ignored").check();
   await page.screenshot({ path: join(SCREENS, "remove-dialog.png") });
+  // macOS asks again before ignored files go: Cancel keeps everything.
+  await answerMessageBox(app, 1);
+  await page.getByTestId("removal-confirm").click();
+  await expect(page.getByTestId("removal-blocker")).toContainText("Cancelled: nothing was deleted or stopped.");
+  expect((await lastBox(app))?.message).toBe("Delete 1 ignored item in feat-dirty?");
+  expect((await lastBox(app))?.detail).toContain("secret.local");
+  expect(readFileSync(join(wt, "secret.local"), "utf8")).toBe("TOKEN=x\n");
+  expect(testTmuxHasSession(`agentmob-${id}-shell`)).toBe(true);
+  await answerMessageBox(app, 0);
   await page.getByTestId("removal-confirm").click();
 
   await expect(page.getByTestId("removal-done")).toContainText("Removed the worktree");

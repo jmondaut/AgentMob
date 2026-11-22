@@ -17,6 +17,15 @@ your employer's code unless they allow it).
 
     git commit -s -m "your message"
 
+## Security issues
+Report them privately, never in a public issue: see [SECURITY.md](SECURITY.md).
+
+## Working with Claude Code in this repo
+`.claude/` holds the project's Claude Code harness: hooks run checks after edits, and
+`.claude/settings.json` pre-approves commands such as `npm run *` and `git commit`.
+Only open branches you trust with that harness enabled: a branch's own scripts would run
+without a prompt.
+
 ## Before you start
 - `docs/SPEC.md` holds product decisions; open an issue before changing behaviour.
 - `npm run verify` must pass.

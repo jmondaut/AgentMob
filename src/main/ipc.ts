@@ -10,7 +10,9 @@ import { showMessageBox } from "./appIcon";
 import { isAppUrl } from "./core/navigation";
 import { initPrompt, isUnsafeInitRoot } from "./core/repoInit";
 import { repoRemovalPrompt } from "./core/repoRemoval";
-import { repoState } from "./git";
+import { ignoredDeletePrompt } from "./core/removal";
+import { repoRiskySettings, repoState } from "./git";
+import { riskyRepoPrompt } from "./core/repoTrust";
 import { parseBounds, isAbsolutePath, isSessionId, isTermId, isTermSize, isExtraNumber, parseCreateSession, parseTerminalOpen, isPerPage, isOrderIndex, parseRemoveRequest } from "./core/validate";
 import { accountFolderKind, isAgentId } from "./core/presets";
 import type { DiffService } from "./diffService";
@@ -92,7 +94,17 @@ export function registerIpc(deps: Deps): void {
     try {
       const dir = realpathSync(pickedDir);
       const state = await repoState(dir);
-      if (state === "repo") return sessions.addRepo(dir);
+      if (state === "repo") {
+        // Its own git settings may name programs that git (polled every few seconds)
+        // would run: the user sees them first.
+        const risky = await repoRiskySettings(dir);
+        if (risky.length > 0) {
+          const p = riskyRepoPrompt(basename(dir), risky);
+          const { response } = await showMessageBox(win, { type: "warning", buttons: p.buttons, defaultId: 1, cancelId: 1, message: p.message, detail: p.detail });
+          if (response !== 0) return null;
+        }
+        return sessions.addRepo(dir);
+      }
       if (state === "none" && isUnsafeInitRoot(dir, homedir())) {
         return fail(`${dir} isn't a git repository, and AgentMob won't turn it into one: pick a project folder.`);
       }
@@ -179,9 +191,30 @@ export function registerIpc(deps: Deps): void {
 
   handle(IPC.sessionsRemovalCheck, (_e, id) => (isSessionId(id) ? removal.check(id) : fail("bad request")));
 
-  handle(IPC.sessionsRemove, (_e, req) => {
+  const removingSessions = new Set<string>();
+  handle(IPC.sessionsRemove, async (_e, req) => {
     const parsed = parseRemoveRequest(req);
-    return parsed.ok ? removal.remove(parsed.value) : parsed;
+    if (!parsed.ok) return parsed;
+    const id = parsed.value.sessionId;
+    if (removingSessions.has(id)) return fail("already in progress");
+    removingSessions.add(id);
+    try {
+      if (!parsed.value.removeWorktree) return await removal.remove(parsed.value);
+      // Deleting ignored files is asked again natively, from main: the renderer's tick
+      // box alone mustn't be able to delete files git can't bring back.
+      const check = await removal.check(id);
+      if (!check.ok) return check;
+      if (check.value.ignoredCount === 0) return await removal.remove({ ...parsed.value, ignoredSeen: 0 });
+      const win = deps.getWindow();
+      if (!win || win.isDestroyed()) return fail("no window");
+      const p = ignoredDeletePrompt(basename(check.value.worktreePath), check.value.ignored, check.value.ignoredCount);
+      const { response } = await showMessageBox(win, { type: "warning", buttons: p.buttons, defaultId: 1, cancelId: 1, message: p.message, detail: p.detail });
+      if (response !== 0) return fail("Cancelled: nothing was deleted or stopped.");
+      // Exactly what this dialog showed was confirmed: more ignored files by now → refused.
+      return await removal.remove({ ...parsed.value, ignoredAcknowledged: true, ignoredSeen: check.value.ignoredCount });
+    } finally {
+      removingSessions.delete(id);
+    }
   });
 
   handle(IPC.layoutSetPerPage, (_e, perPage) => (isPerPage(perPage) ? sessions.setPerPage(perPage) : fail("bad request")));

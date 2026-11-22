@@ -202,3 +202,8 @@ macOS on Apple Silicon (13+). Node via nvm. tmux available.
 - 2026-11-22 — user: a signed, notarised `.app` (they have a Developer ID) and README
   instructions for building it yourself; Windows/Linux stay out of scope. Details in
   iteration 20.
+- 2026-11-22 — publishing audit: git run by AgentMob ignores a repo's `core.fsmonitor`,
+  `ext::` remotes and `log.showSignature`; adding a repo whose own config names programs
+  git runs while polling (filters…) asks first; deleting ignored files is confirmed
+  natively by main;
+  SECURITY.md added (private reporting, trust model, known limits).

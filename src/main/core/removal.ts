@@ -39,6 +39,25 @@ export function capList(items: readonly string[]): { items: string[]; count: num
   return { items: items.slice(0, MAX_LISTED), count: items.length };
 }
 
+/**
+ * The native confirmation main shows before a removal deletes ignored files (.env,
+ * build output…): the in-window tick box alone isn't enough for files git can't bring
+ * back. Button 0 deletes, button 1 (default, Esc) keeps everything.
+ */
+export function ignoredDeletePrompt(folder: string, ignored: readonly string[], count: number): { message: string; detail: string; buttons: string[] } {
+  const shown = ignored.slice(0, 8);
+  const more = count - shown.length;
+  return {
+    message: `Delete ${count} ignored item${count === 1 ? "" : "s"} in ${folder}?`,
+    detail:
+      "git doesn't track these and they aren't stashed, so they can't be recovered:\n" +
+      shown.map((f) => `  • ${f}`).join("\n") +
+      (more > 0 ? `\n  … and ${more} more` : "") +
+      "\n\nCopy anything you need (for example .env files) before deleting.",
+    buttons: ["Delete the folder", "Cancel"],
+  };
+}
+
 export type RemovalStep = "save-history" | "stash" | "end" | "remove-worktree" | "delete-branch" | "clear-preview";
 
 /** What a removal request will do, in order — or why it can't. Re-run in main right before acting. */

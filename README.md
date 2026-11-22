@@ -113,9 +113,20 @@ unit, dev launch, build, Electron e2e). Tests never touch your tmux server, repo
   [docs/iterations/](docs/iterations/)
 - How it's built (the Claude Code harness): [docs/HARNESS.md](docs/HARNESS.md)
 
+## Security
+Agents and shells run with your user permissions, as in any terminal. Only add
+repositories you trust: AgentMob runs git on them every few seconds, and asks first when
+a repository's own git settings name programs to run. Sites you sign in to inside a
+preview keep their cookies unencrypted in AgentMob's profile. The
+full picture, and how to report a vulnerability privately: [SECURITY.md](SECURITY.md).
+
 ## License
-AgentMob is licensed under the [GNU Affero General Public License v3.0 only](LICENSE)
-(AGPL-3.0-only). See [CONTRIBUTING.md](CONTRIBUTING.md) for contributions and the name.
+Copyright (C) 2026 the AgentMob authors.
+
+AgentMob is free software: you can redistribute it and/or modify it under the terms of
+the [GNU Affero General Public License v3.0 only](LICENSE) (AGPL-3.0-only). It comes
+with ABSOLUTELY NO WARRANTY. See [CONTRIBUTING.md](CONTRIBUTING.md) for contributions
+and the name.
 
 ### Third-party software
 AgentMob includes these open-source packages. Their code is part of the built app, and

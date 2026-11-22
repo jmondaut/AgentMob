@@ -191,7 +191,7 @@ export class DiffService {
       mergeBase = (await git(root, ["merge-base", "--end-of-options", target.from.mergeBaseWith, "HEAD"]).catch(() => "HEAD")).trim() || "HEAD";
     }
     const [tracked, untracked] = await Promise.all([
-      git(root, ["diff", "--name-status", "-z", "--no-renames", "--no-ext-diff", mergeBase, "--"]),
+      git(root, ["diff", "--name-status", "-z", "--no-renames", "--no-ext-diff", "--no-textconv", mergeBase, "--"]),
       git(root, ["ls-files", "--others", "--exclude-standard", "-z"]),
     ]);
     const all = mergeFileLists(parseNameStatusZ(tracked), parseUntrackedZ(untracked, await this.nestedWorktrees(session)));

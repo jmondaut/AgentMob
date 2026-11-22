@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RemovalCheck, RemoveRequest } from "@shared/types";
-import { capList, historyFileName, historyText, MAX_LISTED, parseStatusZ, planRemoval } from "./removal";
+import { capList, historyFileName, historyText, ignoredDeletePrompt, MAX_LISTED, parseStatusZ, planRemoval } from "./removal";
 
 describe("parseStatusZ", () => {
   it("sorts entries into changed, untracked and ignored, skipping rename sources", () => {
@@ -103,5 +103,24 @@ describe("history files", () => {
     expect(historyText("x", [{ name: "agent", text: "a\n\n\n" }, { name: "shell", text: "b" }])).toBe(
       "===== x — agent pane =====\na\n\n===== x — shell pane =====\nb\n",
     );
+  });
+});
+
+describe("ignoredDeletePrompt", () => {
+  it("names the folder, lists what goes and defaults to keeping it", () => {
+    const p = ignoredDeletePrompt("feat-x", [".env", "dist/"], 2);
+    expect(p.message).toBe("Delete 2 ignored items in feat-x?");
+    expect(p.detail).toContain("  • .env\n  • dist/");
+    expect(p.detail).not.toContain("more");
+    expect(p.buttons).toEqual(["Delete the folder", "Cancel"]);
+  });
+  it("caps the list and says how many more", () => {
+    const many = Array.from({ length: 12 }, (_, i) => `f${i}`);
+    const p = ignoredDeletePrompt("wt", many, 30);
+    expect(p.message).toBe("Delete 30 ignored items in wt?");
+    expect(p.detail).toContain("• f7");
+    expect(p.detail).not.toContain("• f8");
+    expect(p.detail).toContain("… and 22 more");
+    expect(ignoredDeletePrompt("wt", ["a"], 1).message).toBe("Delete 1 ignored item in wt?");
   });
 });

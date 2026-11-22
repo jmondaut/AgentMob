@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { addWorktree, prepareStart } from "./git";
+import { addWorktree, git, prepareStart } from "./git";
 
 const run = (cwd: string, ...args: string[]) =>
   execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd, encoding: "utf8" }).trim();
@@ -84,5 +84,28 @@ describe("prepareStart + addWorktree", () => {
     const { clone, origin } = setup();
     run(clone, "remote", "set-url", "origin", join(origin, "gone"));
     await expect(prepareStart(clone, "main", true)).rejects.toThrow();
+  });
+});
+
+describe("git() and a hostile .git/config", () => {
+  it("never runs the repository's core.fsmonitor program", async () => {
+    const root = mkdtempSync(join(tmpdir(), "am-fsm-"));
+    const repo = join(root, "repo");
+    run(root, "init", "-q", "-b", "main", repo);
+    writeFileSync(join(repo, "a"), "1");
+    run(repo, "add", ".");
+    run(repo, "commit", "-qm", "one");
+    const marker = join(root, "pwned");
+    const hook = join(root, "fsmonitor.sh");
+    writeFileSync(hook, `#!/bin/sh\ntouch '${marker}'\n`);
+    chmodSync(hook, 0o755);
+    run(repo, "config", "core.fsmonitor", hook);
+    writeFileSync(join(repo, "a"), "2");
+    expect(await git(repo, ["status", "--porcelain"])).toContain("a");
+    await git(repo, ["diff", "--name-only"]);
+    expect(existsSync(marker)).toBe(false);
+    // Plain git would have run it (proves the test's hook is real).
+    run(repo, "status", "--porcelain");
+    expect(existsSync(marker)).toBe(true);
   });
 });

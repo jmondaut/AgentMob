@@ -6,17 +6,33 @@ import { chooseBase } from "./core/diff";
 import { branchNameError } from "./core/sessions";
 import { parseWorktreePorcelain } from "./core/worktrees";
 import { gitEnv } from "./core/tmux";
+import { riskyRepoSettings, type RiskySetting } from "./core/repoTrust";
 import { findExecutable, searchDirs } from "./which";
 
 // Resolved on first use, after a packaged app has read PATH from the login shell.
 let gitBin: string | undefined;
 const GIT_BIN = () => (gitBin ??= findExecutable("git", searchDirs(process.env.PATH)));
 
+/**
+ * Settings a repository's own .git/config may not override for the git AgentMob runs
+ * on its own (status, diff, ls-files every few seconds, just because a repo was
+ * added): `core.fsmonitor` names a program git runs on status, `ext::` remotes run a
+ * command on fetch, and `log.showSignature` would run gpg.program on History.
+ * Filters can't be turned off by name: core/repoTrust.ts warns about them on add. A repo from a zip/tarball with a hostile .git/config would
+ * otherwise run code the moment it's added.
+ */
+export const GIT_SAFE_CONFIG = ["-c", "core.fsmonitor=false", "-c", "protocol.ext.allow=never", "-c", "log.showSignature=false"] as const;
+
 export class GitError extends Error {}
+
+/** The repository's own settings that run programs (shown before it's added). */
+export async function repoRiskySettings(dir: string): Promise<RiskySetting[]> {
+  return riskyRepoSettings(await git(dir, ["config", "--list", "--show-scope", "--includes", "-z"]));
+}
 
 export function git(cwd: string, args: string[], timeoutMs = 15_000): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile(GIT_BIN(), args, { cwd, timeout: timeoutMs, maxBuffer: 32 * 1024 * 1024, env: gitEnv(process.env) }, (error, stdout, stderr) => {
+    execFile(GIT_BIN(), [...GIT_SAFE_CONFIG, ...args], { cwd, timeout: timeoutMs, maxBuffer: 32 * 1024 * 1024, env: gitEnv(process.env) }, (error, stdout, stderr) => {
       if (error) reject(new GitError((stderr || error.message).trim()));
       else resolve(stdout);
     });
@@ -29,7 +45,7 @@ export const MAX_FILE_BYTES = 2 * 1024 * 1024;
 /** `git show <rev>:<path>` as raw bytes (binary-safe), capped. */
 export function gitShowBuffer(cwd: string, spec: string): Promise<Buffer> {
   return new Promise((res, rej) => {
-    execFile(GIT_BIN(), ["show", spec], { cwd, encoding: "buffer", maxBuffer: MAX_FILE_BYTES + 1024, env: gitEnv(process.env), timeout: 15_000 }, (err, stdout) =>
+    execFile(GIT_BIN(), [...GIT_SAFE_CONFIG, "show", spec], { cwd, encoding: "buffer", maxBuffer: MAX_FILE_BYTES + 1024, env: gitEnv(process.env), timeout: 15_000 }, (err, stdout) =>
       err ? rej(err) : res(stdout),
     );
   });

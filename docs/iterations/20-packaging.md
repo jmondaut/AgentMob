@@ -83,3 +83,30 @@ listed for review.
 - Deferred (→ ROADMAP "Later"): cookie encryption for previews (with a first-run
   explanation); serving the renderer from `app://` to turn off the file-privileges fuse.
 - Harness changes: v14.
+
+## Follow-up: audit before publishing as open source
+The user asked whether the repo is fine to publish. Leaks: none in files or history
+(no secrets, personal paths, internal hosts; only test placeholders), but the commit
+author email is personal (kept: the user's choice). A fresh whole-codebase security
+review found no critical/high issues; fixed:
+- git calls set `core.fsmonitor=false` and `protocol.ext.allow=never` (a repo from a
+  zip with a hostile `.git/config` ran a program on the first `git status`); the diff
+  adds `--no-textconv`. Unit test with a planted fsmonitor program.
+- Deleting a worktree with ignored files asks natively from main (Cancel keeps
+  everything); e2e in remove.spec.
+- SECURITY.md (private reporting, trust model, known limits), README "Security" and a
+  copyright line, CONTRIBUTING notes on security reports and the shared `.claude/`
+  permissions (the permissions themselves are the user's call).
+A second review of these fixes found more (no critical): filters in a repo's own config
+still run on status/diff, `log.showSignature` reaches gpg.program, and the removal
+prompt failed open on a check error and trusted the renderer's `ignoredSeen`. Fixed:
+- adding a repository lists its own risky settings (`filter.*.clean/smudge/process`
+  except git-lfs, a non-boolean `core.fsmonitor`, `remote.*.uploadpack/receivepack`,
+  `core.gitProxy`) and asks first (`core/repoTrust.ts`, e2e: Cancel → the filter
+  never ran). Hooks, sshCommand and credential helpers aren't flagged: they only run on
+  user actions and are common in real repos (husky, work SSH keys).
+- `log.showSignature=false` added to every git call;
+- removal: fails closed when the check fails, removes with exactly the ignored count the
+  native dialog showed, one removal per session at a time, destroyed-window check.
+Not changed: preview cookie encryption (Later), OSC 8 link disguise and the hook
+settings check-then-write gap (low); repos added before this change aren't re-checked.

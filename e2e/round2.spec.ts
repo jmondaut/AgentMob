@@ -155,3 +155,33 @@ test("a repository without any commit gets its first commit; a failed init leave
   await expect(page.locator(`[data-testid=repo][data-repo="${basename(broken)}"]`)).toHaveCount(0);
   chmodSync(join(broken, "secret.txt"), 0o600);
 });
+
+test("a repository whose own git settings run programs is shown before it's added", async () => {
+  const { app, page } = ctx;
+  const dir = tempDir("agentmob-risky-");
+  scratch.push(dir);
+  const marker = join(dir, "..", `${basename(dir)}-ran`);
+  scratch.push(marker);
+  gitIn(dir, "init", "-q", "-b", "main");
+  writeFileSync(join(dir, "a.txt"), "a\n");
+  gitIn(dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "add", ".");
+  gitIn(dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "init");
+  gitIn(dir, "config", "filter.x.clean", `touch '${marker}'; cat`);
+  writeFileSync(join(dir, ".gitattributes"), "* filter=x\n");
+
+  // Cancel: not added, and git never ran the filter.
+  await stubFolderPicker(app, dir);
+  await answerMessageBox(app, 1);
+  await page.getByTestId("add-repo").click();
+  await expect.poll(async () => (await lastBox(app))?.message ?? "").toBe(`${basename(dir)}'s git settings run programs`);
+  expect((await lastBox(app))?.detail).toContain("filter.x.clean = touch");
+  expect((await lastBox(app))?.buttons).toEqual(["Add anyway", "Cancel"]);
+  await page.waitForTimeout(300);
+  await expect(page.locator(`[data-testid=repo][data-repo="${basename(dir)}"]`)).toHaveCount(0);
+  expect(existsSync(marker)).toBe(false);
+
+  // "Add anyway": the user's choice.
+  await answerMessageBox(app, 0);
+  await page.getByTestId("add-repo").click();
+  await expect(page.locator(`[data-testid=repo][data-repo="${basename(dir)}"]`)).toBeVisible();
+});
