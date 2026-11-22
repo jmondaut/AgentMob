@@ -48,3 +48,27 @@ unit, dev launch, build, Electron e2e). Tests never touch your tmux server, repo
 - Roadmap and per-iteration notes: [docs/ROADMAP.md](docs/ROADMAP.md),
   [docs/iterations/](docs/iterations/)
 - How it's built (the Claude Code harness): [docs/HARNESS.md](docs/HARNESS.md)
+
+## License
+AgentMob is licensed under the [GNU Affero General Public License v3.0 only](LICENSE)
+(AGPL-3.0-only). See [CONTRIBUTING.md](CONTRIBUTING.md) for contributions and the name.
+
+### Third-party software
+AgentMob includes these open-source packages. Their code is part of the built app, and
+each keeps its own license (the full texts are in each package under `node_modules/`):
+
+| Package | Used for | License |
+|---|---|---|
+| [xterm.js](https://github.com/xtermjs/xterm.js) (`@xterm/xterm`, `addon-fit`, `addon-web-links`) | Terminal panes | MIT |
+| [Monaco Editor](https://github.com/microsoft/monaco-editor) | Diff view | MIT (its own bundled parts: `ThirdPartyNotices.txt` in the package) |
+| [node-pty](https://github.com/microsoft/node-pty) | Pseudo-terminals | MIT |
+| [React](https://react.dev/) (`react`, `react-dom`) | User interface | MIT |
+| [Electron](https://www.electronjs.org/) | App runtime | MIT (Chromium and its components carry their own licenses, shipped with Electron) |
+
+AgentMob doesn't include these. It runs the copies installed on your machine, as
+separate programs:
+
+- [tmux](https://github.com/tmux/tmux) (ISC) and [git](https://git-scm.com/) (GPL-2.0)
+  are required.
+- The coding-agent CLIs you run in it (Claude Code, GitHub Copilot CLI, Codex, …) are
+  installed separately and used under their own terms.
