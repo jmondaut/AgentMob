@@ -4,11 +4,16 @@ Run several coding-agent CLIs (Claude Code, Copilot CLI, Codex…) side by side 
 separate git worktrees — each with its own shell, status, diff and browser preview.
 
 ## Run it
+AgentMob runs on **macOS** (13 or later; built and tested on Apple Silicon). You need
+Node ≥ 24, `git` (Xcode Command Line Tools: `xcode-select --install`) and `tmux`
+(`brew install tmux`).
+
+From source, with hot reload:
 ```bash
 npm install
 npm run dev
 ```
-macOS (Apple Silicon), Node ≥ 24, `tmux` and `git` on the machine.
+Or build the app once and put it in Applications: see [Build the app yourself](#build-the-app-yourself).
 
 ## Use it
 - **+ Add repo** → pick a git repository. Its worktrees (including ones made with
@@ -39,6 +44,65 @@ macOS (Apple Silicon), Node ≥ 24, `tmux` and `git` on the machine.
   browser per session (own cookies); click a URL in a pane to open it there,
   ⌘-click for Chrome. Pop-ups open in a panel under the page.
 
+## Build the app yourself
+AgentMob is open source, so you can build your own copy. It has to be built **on a
+Mac**: a Mac app can't be made on Windows or Linux.
+
+```bash
+npm ci
+npm run package -- --unsigned
+```
+
+This makes `release/mac-arm64/AgentMob.app` plus a `.dmg` and a `.zip` in `release/`
+(named `…-unsigned`). Drag the app to Applications. Add `--dir` to make only the app,
+which is much quicker. The build is signed "ad hoc" (no Apple account needed):
+it opens normally on the Mac that built it. On another Mac, macOS blocks it the first
+time; right-click it → **Open**, or allow it in System Settings → Privacy & Security.
+
+- **Intel Mac:** `npm run package -- --unsigned --x64` (makes `release/mac/AgentMob.app`;
+  not tested on Intel yet).
+- **Check a build:** `npm run check:package` inspects the bundle and launches it in a
+  throwaway profile, home folder and tmux server (your sessions are never touched),
+  then runs a command in a session's shell.
+- Opened from Finder, the app reads `PATH` from your login shell once (3 s at most), so
+  agent CLIs installed with Homebrew, nvm, mise… are found. Your shell's rc files see
+  `AGENTMOB_RESOLVING_ENVIRONMENT=1` and can skip slow work.
+- The packaged app and `npm run dev` share the same profile and tmux server, so your
+  sessions carry over. Only one of them runs at a time; opening a second one brings
+  the first to the front.
+
+### Windows and Linux
+Not supported yet. AgentMob keeps every agent alive in tmux, which doesn't exist on
+Windows, and parts of it assume macOS (where it looks for tools, how links open in
+Chrome). Linux is closer but untested. Both are out of scope for now (SPEC §7).
+
+### Package a signed app (Apple Developer ID)
+To share builds that open on any Mac without a warning, sign them with a Developer ID
+certificate and have Apple notarise them. One-time setup:
+
+1. In Xcode › Settings › Accounts, select your team → **Manage Certificates** → **+** →
+   **Developer ID Application**. Check it's there:
+   ```bash
+   security find-identity -v -p codesigning
+   ```
+2. Create an app-specific password at [account.apple.com](https://account.apple.com)
+   (Sign-In and Security → App-Specific Passwords), then store it in your Keychain as a
+   notarytool profile (it asks for the password; nothing is written to a file):
+   ```bash
+   xcrun notarytool store-credentials agentmob-notary --apple-id <your Apple ID> --team-id <your team ID>
+   ```
+
+Then build, sign and notarise in one go:
+```bash
+APPLE_KEYCHAIN_PROFILE=agentmob-notary npm run package
+```
+
+`npm run package` uses the Developer ID certificate from your Keychain and stops if
+there's none. Without `APPLE_KEYCHAIN_PROFILE` it signs but doesn't notarise. An App
+Store Connect API key works too (`APPLE_API_KEY`, `APPLE_API_KEY_ID`,
+`APPLE_API_ISSUER`). Notarising takes a few minutes; `npm run check:package` then also
+checks that Gatekeeper accepts the app and that the ticket is stapled.
+
 ## Develop
 `npm run verify` runs everything (typecheck, lint, security scan, hook self-test,
 unit, dev launch, build, Electron e2e). Tests never touch your tmux server, repos,
@@ -55,12 +119,15 @@ AgentMob is licensed under the [GNU Affero General Public License v3.0 only](LIC
 
 ### Third-party software
 AgentMob includes these open-source packages. Their code is part of the built app, and
-each keeps its own license (the full texts are in each package under `node_modules/`):
+each keeps its own license. A packaged app carries every license text in
+`AgentMob.app/Contents/Resources/THIRD_PARTY_NOTICES.txt` (from source: each package
+under `node_modules/`); **AgentMob → About AgentMob** shows the notice.
 
 | Package | Used for | License |
 |---|---|---|
 | [xterm.js](https://github.com/xtermjs/xterm.js) (`@xterm/xterm`, `addon-fit`, `addon-web-links`) | Terminal panes | MIT |
 | [Monaco Editor](https://github.com/microsoft/monaco-editor) | Diff view | MIT (its own bundled parts: `ThirdPartyNotices.txt` in the package) |
+| [DOMPurify](https://github.com/cure53/DOMPurify), [marked](https://github.com/markedjs/marked) | Used inside Monaco | MPL-2.0 or Apache-2.0; MIT |
 | [node-pty](https://github.com/microsoft/node-pty) | Pseudo-terminals | MIT |
 | [React](https://react.dev/) (`react`, `react-dom`) | User interface | MIT |
 | [Electron](https://www.electronjs.org/) | App runtime | MIT (Chromium and its components carry their own licenses, shipped with Electron) |

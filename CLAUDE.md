@@ -34,6 +34,8 @@ see "Harness evolution" below.
   change the DOM inside `dragstart` (Chromium cancels the drag) — defer with a timeout.
 - Scripts run with `electron <file>.mjs` (e.g. `npm run icon`): no top-level `await` before
   `app.whenReady()` resolves — in an ESM main script it blocks "ready" forever.
+- The shell is zsh: quote globs in arguments (`grep --include='*.ts'`), or zsh fails
+  with "no matches found" before the command runs.
 - Preview views are native layers: `page.screenshot()` can't see them. Use
   `screenshotWithViews()` / `previewInfo()` from `e2e/helpers.ts`.
 
@@ -62,6 +64,8 @@ see "Harness evolution" below.
 - `npm run typecheck` · `npm run lint` · `npm test` (Vitest)
 - `npm run test:e2e` — Playwright Electron smoke test, screenshots to `.artifacts/screens/`
 - `npm run build`
+- `npm run package [-- --unsigned --dir --x64]` — AgentMob.app in `release/`;
+  `npm run check:package` launches it isolated (temp HOME, profile, TMUX_TMPDIR) over CDP
 
 ## How we work
 - Work one roadmap iteration at a time with `/iterate`. Each iteration ends with

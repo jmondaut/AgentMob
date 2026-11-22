@@ -22,6 +22,7 @@ import { Store } from "./store";
 import { Terminals } from "./terminals";
 import { Extras } from "./extras";
 import { TmuxHost } from "./tmuxHost";
+import { adoptLoginShellPath } from "./loginPath";
 
 // Dev/test-only overrides. A packaged app ignores them, so an env var can never
 // point the window (and its preload API) at another origin or profile.
@@ -30,6 +31,19 @@ const devOverrides = !app.isPackaged;
 // Tests (and anyone who wants a scratch profile) point userData at a temp dir.
 const userDataOverride = devOverrides ? process.env.AGENTMOB_USER_DATA : undefined;
 if (userDataOverride) app.setPath("userData", userDataOverride);
+
+// One AgentMob per profile: two would both write state.json and drive the same tmux
+// server. A second launch focuses the first window instead.
+const primaryInstance = app.requestSingleInstanceLock();
+if (!primaryInstance) {
+  console.error("AgentMob is already running with this profile; focusing it.");
+  app.quit();
+}
+app.on("second-instance", () => {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.focus();
+});
 
 const devServerUrl = devOverrides ? process.env.ELECTRON_RENDERER_URL : undefined;
 const rendererEntryUrl = devServerUrl
@@ -139,6 +153,17 @@ app.on("web-contents-created", (_event, contents) => {
 });
 
 void app.whenReady().then(async () => {
+  if (!primaryInstance) return;
+  // Opened from Finder: launchd's PATH lacks Homebrew, nvm… (from a terminal it's fine).
+  if (app.isPackaged) await adoptLoginShellPath();
+  // The licence notice the AGPL asks interactive programs to show (AgentMob → About).
+  app.setAboutPanelOptions({
+    applicationName: "AgentMob",
+    applicationVersion: app.getVersion(),
+    copyright: "Free software under the GNU AGPL v3.0 only, with ABSOLUTELY NO WARRANTY.",
+    credits: "Includes xterm.js, Monaco Editor, node-pty, React and Electron (MIT licence). " +
+      "Licence texts: LICENSE and THIRD_PARTY_NOTICES.txt in the app's Resources folder.",
+  });
   // Dock icon while running from source (a packaged .app uses build/icon.icns).
   const devIcon = devAppIcon();
   if (devIcon && process.platform === "darwin") app.dock?.setIcon(devIcon);

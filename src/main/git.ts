@@ -8,13 +8,15 @@ import { parseWorktreePorcelain } from "./core/worktrees";
 import { gitEnv } from "./core/tmux";
 import { findExecutable, searchDirs } from "./which";
 
-export const GIT_BIN = findExecutable("git", searchDirs(process.env.PATH));
+// Resolved on first use, after a packaged app has read PATH from the login shell.
+let gitBin: string | undefined;
+const GIT_BIN = () => (gitBin ??= findExecutable("git", searchDirs(process.env.PATH)));
 
 export class GitError extends Error {}
 
 export function git(cwd: string, args: string[], timeoutMs = 15_000): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile(GIT_BIN, args, { cwd, timeout: timeoutMs, maxBuffer: 32 * 1024 * 1024, env: gitEnv(process.env) }, (error, stdout, stderr) => {
+    execFile(GIT_BIN(), args, { cwd, timeout: timeoutMs, maxBuffer: 32 * 1024 * 1024, env: gitEnv(process.env) }, (error, stdout, stderr) => {
       if (error) reject(new GitError((stderr || error.message).trim()));
       else resolve(stdout);
     });
@@ -27,7 +29,7 @@ export const MAX_FILE_BYTES = 2 * 1024 * 1024;
 /** `git show <rev>:<path>` as raw bytes (binary-safe), capped. */
 export function gitShowBuffer(cwd: string, spec: string): Promise<Buffer> {
   return new Promise((res, rej) => {
-    execFile(GIT_BIN, ["show", spec], { cwd, encoding: "buffer", maxBuffer: MAX_FILE_BYTES + 1024, env: gitEnv(process.env), timeout: 15_000 }, (err, stdout) =>
+    execFile(GIT_BIN(), ["show", spec], { cwd, encoding: "buffer", maxBuffer: MAX_FILE_BYTES + 1024, env: gitEnv(process.env), timeout: 15_000 }, (err, stdout) =>
       err ? rej(err) : res(stdout),
     );
   });

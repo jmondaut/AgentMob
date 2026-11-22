@@ -179,12 +179,23 @@ each runs its own command; the list survives a reload (read from tmux); "✕" an
 close one and kill its tmux session; the lowest free number is reused; at most 6;
 Ending the session stops them all.
 
+## Iteration 20 — Packaging a Mac app  · status: done
+`npm run package` builds AgentMob.app (+ .dmg, .zip), signed with a Developer ID and
+notarised through a Keychain profile, or ad-hoc with `--unsigned`. Details:
+docs/iterations/20-packaging.md.
+**Done when:** `npm run check:package` passes on an unsigned build: fuses set, licence
+files and notices in the bundle, node-pty unpacked, signature valid; launched with a
+temp home, profile and tmux folder and launchd's PATH, a session's shell runs a command
+and the login shell's PATH reaches tmux. README explains building it yourself and
+signing.
+
 ## Planned (not scheduled) — per-repo coordinator
 An agent per repo, woken by finished / asked-question triggers, drafting replies the
 user approves (auto mode optional). Decisions and scope: docs/plans/coordinator.md.
 
 ## Later (not scheduled)
-Packaging a signed `.app` (electron-builder) · `npm audit` picomatch ReDoS in dev
+Preview cookie encryption (fuse + first-run note) · renderer on an `app://` protocol
+(then the file-privileges fuse off) · `npm audit` picomatch ReDoS in dev
 tooling (re-check when a fixed version ships) · pty output flow control
 (pause node-pty when the renderer falls behind) · "Uninstall status hook" button
 (`uninstallHooks` exists) · nicer rendering of new files in the Diff tab · show OSC 8 link targets on hover ·

@@ -1,0 +1,60 @@
+# Packaging for macOS — run through `npm run package` (scripts/package.mjs), which
+# builds first, writes the third-party notices and picks the signing mode.
+appId: app.agentmob
+productName: AgentMob
+copyright: AgentMob is free software under the GNU AGPL v3.0 only.
+directories:
+  output: release
+  buildResources: build
+files:
+  - out/**/*
+  - package.json
+  # Vite bundles the renderer's packages (xterm.js, Monaco, React) into out/renderer.
+  # Only node-pty is loaded from node_modules at run time.
+  - "!node_modules/**/*"
+  - node_modules/node-pty/package.json
+  - node_modules/node-pty/LICENSE
+  - node_modules/node-pty/lib/**/*
+  - node_modules/node-pty/prebuilds/darwin-${arch}/**/*
+  - "!node_modules/node-pty/lib/**/*.test.js"
+  # Windows-only parts of node-pty.
+  - "!node_modules/node-pty/lib/windows*"
+  - "!node_modules/node-pty/lib/conpty*"
+  - "!node_modules/node-pty/lib/worker/**/*"
+  - "!node_modules/node-pty/lib/shared/conout*"
+  - "!node_modules/node-pty/lib/**/*.map"
+# pty.node and spawn-helper must be real files: spawn-helper is executed.
+asarUnpack:
+  - node_modules/node-pty/prebuilds/**/*
+extraResources:
+  - from: LICENSE
+    to: LICENSE
+  - from: out/THIRD_PARTY_NOTICES.txt
+    to: THIRD_PARTY_NOTICES.txt
+# Fuses: no run-as-node, NODE_OPTIONS or --inspect; the asar can't be swapped.
+# Left at Electron's defaults, on purpose:
+# - EnableCookieEncryption off: each preview's cookies stay in its own partition on
+#   disk; encrypting them needs a Keychain item ("AgentMob Safe Storage") that ad-hoc
+#   builds would ask about after every rebuild. Revisit with a first-run explanation.
+# - GrantFileProtocolExtraPrivileges on: the renderer loads from file://. Main blocks
+#   every navigation to file: (index.ts keepOnAppUrl) and previews never reach file:
+#   (core/url.ts). Turning it off means serving the renderer from an app:// protocol.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+mac:
+  category: public.app-category.developer-tools
+  icon: build/icon.icns
+  target:
+    - dmg
+    - zip
+  hardenedRuntime: true
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  notarize: true
+dmg:
+  title: AgentMob ${version}
+npmRebuild: false

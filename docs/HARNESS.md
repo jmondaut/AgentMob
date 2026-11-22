@@ -93,3 +93,8 @@ wrong (logged in `.artifacts/harness-log.jsonl`).
   `~/.claude/settings.json` points at a test folder (the only way a test can write it is
   the hook installer, with its temp userData path); any other change is a warning —
   because the user's own Claude Code session rewrote the file mid-run (false alarm).
+- v14 — iter-20 — `npm run package` / `npm run check:package` (CLAUDE.md › Commands):
+  the packaged app ignores the dev overrides and has its inspector fuse off, so its
+  check isolates by OS means (temp HOME, `--user-data-dir`, `TMUX_TMPDIR`) and drives
+  it over CDP; CLAUDE.md line on quoting globs in zsh — because unquoted
+  `--include=*.js` failed twice with "no matches found".

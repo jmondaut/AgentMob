@@ -148,7 +148,15 @@ agent prompts, AI-generated names, A/B agent pairs, kanban, MCP server / externa
 Windows/Linux support.
 
 ## 8. Platform
-macOS on Apple Silicon. Node via nvm. tmux available.
+macOS on Apple Silicon (13+). Node via nvm. tmux available.
+- Distributed as a packaged `AgentMob.app` (electron-builder: `.dmg` + `.zip`), signed
+  with the owner's Developer ID and notarised; anyone can build an ad-hoc-signed copy
+  (`npm run package -- --unsigned`). Intel builds with `--x64`, untested.
+- Opened from Finder, the app adopts the login shell's PATH once at start (3 s cap).
+- One instance per profile; dev and packaged builds share the profile and tmux server.
+- Electron fuses: no run-as-node, no `NODE_OPTIONS`, no `--inspect`; asar integrity on.
+- About AgentMob shows the AGPL notice; the app carries `LICENSE` and
+  `THIRD_PARTY_NOTICES.txt`.
 
 ## 9. Licensing
 - AgentMob is **AGPL-3.0-only** (`LICENSE`). Free to use and modify; distributed or
@@ -191,3 +199,6 @@ macOS on Apple Silicon. Node via nvm. tmux available.
 - 2026-11-20 — user: future plan, not scheduled: a per-repo coordinator (agent chosen
   freely by the user, event-driven, replies approved by default, optional auto mode,
   phases 1–2 only). Decisions in docs/plans/coordinator.md.
+- 2026-11-22 — user: a signed, notarised `.app` (they have a Developer ID) and README
+  instructions for building it yourself; Windows/Linux stay out of scope. Details in
+  iteration 20.

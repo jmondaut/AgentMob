@@ -1,6 +1,7 @@
 {
   "name": "agentmob",
-  "version": "0.0.0",
+  "productName": "AgentMob",
+  "version": "0.1.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "description": "Run several coding-agent CLIs side by side, each in its own git worktree.",
@@ -14,7 +15,9 @@
     "test:e2e": "node scripts/check-native.mjs && playwright test",
     "postinstall": "node scripts/postinstall.mjs",
     "verify": "node scripts/verify.mjs",
-    "icon": "electron scripts/make-icon.mjs"
+    "icon": "electron scripts/make-icon.mjs",
+    "package": "node scripts/package.mjs",
+    "check:package": "node scripts/check-package.mjs"
   },
   "engines": {
     "node": ">=24"
@@ -36,6 +39,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "electron": "^45.3.4",
+    "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
     "eslint": "^10.15.0",
     "eslint-plugin-react-hooks": "^7.1.1",
