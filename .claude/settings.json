@@ -1,21 +1,5 @@
 {
   "permissions": {
-    "allow": [
-      "Bash(npm run *)",
-      "Bash(npm test*)",
-      "Bash(npm install*)",
-      "Bash(npx playwright *)",
-      "Bash(npx vitest *)",
-      "Bash(node scripts/*)",
-      "Bash(bash scripts/*)",
-      "Bash(git status*)",
-      "Bash(git diff*)",
-      "Bash(git log*)",
-      "Bash(git add*)",
-      "Bash(git commit*)",
-      "Bash(git worktree list*)",
-      "Bash(tmux -L agentmob*)"
-    ],
     "deny": [
       "Bash(tmux kill-server*)",
       "Bash(git push*)",

@@ -21,10 +21,12 @@ your employer's code unless they allow it).
 Report them privately, never in a public issue: see [SECURITY.md](SECURITY.md).
 
 ## Working with Claude Code in this repo
-`.claude/` holds the project's Claude Code harness: hooks run checks after edits, and
-`.claude/settings.json` pre-approves commands such as `npm run *` and `git commit`.
-Only open branches you trust with that harness enabled: a branch's own scripts would run
-without a prompt.
+`.claude/` holds the project's Claude Code harness: hooks run checks after edits and
+`.claude/settings.json` denies `git push` and `tmux kill-server`. It pre-approves
+nothing: Claude Code asks before running `npm run …` or committing. To skip those
+prompts, add your own allow rules in `.claude/settings.local.json` (git-ignored). The
+hooks themselves are scripts in the repo, so only open branches you trust with the
+harness enabled.
 
 ## Before you start
 - `docs/SPEC.md` holds product decisions; open an issue before changing behaviour.

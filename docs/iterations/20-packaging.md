@@ -95,8 +95,9 @@ review found no critical/high issues; fixed:
 - Deleting a worktree with ignored files asks natively from main (Cancel keeps
   everything); e2e in remove.spec.
 - SECURITY.md (private reporting, trust model, known limits), README "Security" and a
-  copyright line, CONTRIBUTING notes on security reports and the shared `.claude/`
-  permissions (the permissions themselves are the user's call).
+  copyright line, CONTRIBUTING notes on security reports and the `.claude/` harness.
+  The shared allow rules then moved to the git-ignored `.claude/settings.local.json`
+  (user's choice); deny rules and hooks stay shared.
 A second review of these fixes found more (no critical): filters in a repo's own config
 still run on status/diff, `log.showSignature` reaches gpg.program, and the removal
 prompt failed open on a check error and trusted the renderer's `ignoredSeen`. Fixed:

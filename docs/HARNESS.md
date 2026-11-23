@@ -28,7 +28,7 @@ wrong (logged in `.artifacts/harness-log.jsonl`).
 | `/harness-retro` | skill | Turns logged friction into hook / skill / agent / context changes (model-invocable so `/iterate` can run it; still waits for the user's OK) |
 | `electron-security-reviewer` | agent | Independent review of windows, views, preload, IPC, pop-ups |
 | `e2e-verifier` | agent | Independent check of an iteration's "Done when" with evidence |
-| permissions in `settings.json` | config | Allows npm/test/git-read/tmux-agentmob; denies `tmux kill-server`, `git push` |
+| permissions in `settings.json` | config | Denies `tmux kill-server`, `git push`, reading `~/.ssh`. Allow rules are personal, in the git-ignored `settings.local.json` |
 
 ## Changelog
 - v0 — 2026-11-18 — initial harness, written before any code alongside the spec.
@@ -98,3 +98,7 @@ wrong (logged in `.artifacts/harness-log.jsonl`).
   check isolates by OS means (temp HOME, `--user-data-dir`, `TMUX_TMPDIR`) and drives
   it over CDP; CLAUDE.md line on quoting globs in zsh — because unquoted
   `--include=*.js` failed twice with "no matches found".
+- v15 — publishing — the allow rules (npm, tests, git add/commit, tmux -L agentmob…)
+  moved from the shared `.claude/settings.json` to the owner's git-ignored
+  `.claude/settings.local.json`; deny rules and hooks stay shared — because anyone
+  cloning the public repo would otherwise run a branch's `npm run *` without a prompt.
