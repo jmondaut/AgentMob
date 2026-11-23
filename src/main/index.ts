@@ -162,7 +162,8 @@ void app.whenReady().then(async () => {
     applicationVersion: app.getVersion(),
     copyright: "Free software under the GNU AGPL v3.0 only, with ABSOLUTELY NO WARRANTY.",
     credits: "Includes xterm.js, Monaco Editor, node-pty, React and Electron (MIT licence). " +
-      "Licence texts: LICENSE and THIRD_PARTY_NOTICES.txt in the app's Resources folder.",
+      "Licence texts: LICENSE and THIRD_PARTY_NOTICES.txt in the app's Resources folder. " +
+      "Source code: https://github.com/jmondaut/AgentMob",
   });
   // Dock icon while running from source (a packaged .app uses build/icon.icns).
   const devIcon = devAppIcon();

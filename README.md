@@ -10,6 +10,8 @@ Node ≥ 24, `git` (Xcode Command Line Tools: `xcode-select --install`) and `tmu
 
 From source, with hot reload:
 ```bash
+git clone https://github.com/jmondaut/AgentMob.git
+cd AgentMob
 npm install
 npm run dev
 ```

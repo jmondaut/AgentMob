@@ -2,7 +2,8 @@
 
 ## Reporting a vulnerability
 Please **don't open a public issue** for a security problem. Use GitHub's private
-reporting instead: the repository's **Security** tab → **Report a vulnerability**.
+reporting instead: [report a vulnerability](https://github.com/jmondaut/AgentMob/security/advisories/new)
+(the repository's **Security** tab → **Report a vulnerability**).
 Include what you found, how to reproduce it, and the AgentMob version (About AgentMob).
 You'll get an answer as soon as possible; fixes go into the next release.
 

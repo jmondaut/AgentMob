@@ -5,6 +5,14 @@
   "private": true,
   "license": "AGPL-3.0-only",
   "description": "Run several coding-agent CLIs side by side, each in its own git worktree.",
+  "homepage": "https://github.com/jmondaut/AgentMob",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jmondaut/AgentMob.git"
+  },
+  "bugs": {
+    "url": "https://github.com/jmondaut/AgentMob/issues"
+  },
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
