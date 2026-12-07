@@ -7,7 +7,7 @@ import { extraNumber } from "./sessions";
 import type { CreateSessionRequest, LayoutState, PaneId, PaneKind, RemoveRequest, Repo, Result, Session, TerminalOpenRequest } from "@shared/types";
 
 const PANES: readonly PaneKind[] = ["agent", "shell"];
-const isPaneId = (x: unknown): x is PaneId => typeof x === "string" && (PANES.includes(x as PaneKind) || extraNumber(x) !== null);
+const isPaneId = (x: unknown): x is PaneId => typeof x === "string" && (PANES.includes(x as PaneKind) || x === "files" || extraNumber(x) !== null);
 const MAX_PATH = 4096;
 
 const ok = <T>(value: T): Result<T> => ({ ok: true, value });

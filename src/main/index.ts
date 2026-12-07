@@ -21,6 +21,7 @@ import { StatusTracker } from "./statusTracker";
 import { Store } from "./store";
 import { Terminals } from "./terminals";
 import { Extras } from "./extras";
+import { FileBrowser } from "./files";
 import { TmuxHost } from "./tmuxHost";
 import { adoptLoginShellPath } from "./loginPath";
 
@@ -180,6 +181,7 @@ void app.whenReady().then(async () => {
   const sessions = new Sessions({ store: new Store(userData, homeDir), tmux, panes, presetOverrides, testMode, home: homeDir });
   const terminals = new Terminals(tmux, panes);
   const extras = new Extras(tmux, panes);
+  const files = new FileBrowser(tmux, panes, join(userData, "vim-swap"));
   tracker = new StatusTracker(tmux, () => sessions.state().sessions, { pollMs: statusPollMs, quietMs }, () => sessions.state().agents);
   const diff = new DiffService(sessions, (id, summary) => {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(IPC.diffChanged, id, summary);
@@ -200,7 +202,7 @@ void app.whenReady().then(async () => {
     return { ok: true, value: agent.claudeConfigDir ? new HookInstaller(userData, join(agent.claudeConfigDir, "settings.json")) : defaultHooks };
   };
   const accounts = new Accounts({ agent: (id) => sessions.agent(id), home: homeDir, testMode });
-  registerIpc({ getWindow: () => mainWindow, rendererEntryUrl, sessions, terminals, extras, status: tracker, accounts, hooksFor, home: homeDir, diff, history: new HistoryService(), preview: previews, removal });
+  registerIpc({ getWindow: () => mainWindow, rendererEntryUrl, sessions, terminals, extras, files, status: tracker, accounts, hooksFor, home: homeDir, diff, history: new HistoryService(), preview: previews, removal });
   tracker.start();
   void sessions.sync();
   const timer = setInterval(() => void sessions.sync(), refreshMs);

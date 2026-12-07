@@ -69,6 +69,10 @@ const api: AgentmobApi = {
   agents: Object.freeze({
     save: (agents) => ipcRenderer.invoke(IPC.agentsSave, agents),
   }),
+  files: Object.freeze({
+    list: (sessionId) => ipcRenderer.invoke(IPC.filesList, sessionId),
+    open: (sessionId, path) => ipcRenderer.invoke(IPC.filesOpen, sessionId, path),
+  }),
   diff: Object.freeze({
     watch: (sessionId) => ipcRenderer.invoke(IPC.diffWatch, sessionId),
     unwatch: (sessionId) => ipcRenderer.send(IPC.diffUnwatch, sessionId),

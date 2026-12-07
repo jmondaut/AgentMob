@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attachArgs, isShellCommand, paneCommandArgs, detachedArgs, sendKeysArgs, gitEnv, captureHistoryArgs, clientEnv, hasSessionArgs, historyReplay, TMUX_CONFIG, tmuxSocketName } from "./tmux";
+import { attachArgs, isShellCommand, paneCommandArgs, detachedArgs, sendKeysArgs, vimCommandArgs, gitEnv, captureHistoryArgs, clientEnv, hasSessionArgs, historyReplay, TMUX_CONFIG, tmuxSocketName } from "./tmux";
 
 describe("tmuxSocketName", () => {
   it("defaults to agentmob and only accepts agentmob* names", () => {
@@ -97,5 +97,15 @@ describe("pane command", () => {
   it("recognises shells, including login shells", () => {
     for (const sh of ["bash", "zsh", "-zsh", "/bin/sh", "fish\n"]) expect(isShellCommand(sh), sh).toBe(true);
     for (const other of ["node", "claude", "vim", "", "python3"]) expect(isShellCommand(other), other).toBe(false);
+  });
+});
+
+describe("vimCommandArgs", () => {
+  it("goes to Normal mode, types the line literally, then presses Enter", () => {
+    expect(vimCommandArgs("agentmob", "s", ":e x")).toEqual([
+      ["-L", "agentmob", "send-keys", "-t", "=s:", "C-\\", "C-n"],
+      ["-L", "agentmob", "send-keys", "-t", "=s:", "-l", "--", ":e x"],
+      ["-L", "agentmob", "send-keys", "-t", "=s:", "Enter"],
+    ]);
   });
 });

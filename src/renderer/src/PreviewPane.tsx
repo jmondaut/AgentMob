@@ -1,12 +1,13 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { DiffView } from "./DiffView";
+import { FilesView } from "./FilesView";
 import { HistoryView } from "./HistoryView";
 import { PreviewSurface } from "./PreviewSurface";
 import { Split } from "./Split";
 import { usePreviewState } from "./usePreviewState";
 
-type Tab = "diff" | "history" | "preview";
-const TAB_LABEL: Record<Tab, string> = { diff: "Diff", history: "History", preview: "Preview" };
+type Tab = "diff" | "history" | "files" | "preview";
+const TAB_LABEL: Record<Tab, string> = { diff: "Diff", history: "History", files: "Files", preview: "Preview" };
 
 export interface LinkRequest {
   readonly url: string;
@@ -21,7 +22,7 @@ interface Props {
   readonly link: LinkRequest | null;
 }
 
-/** Right side of a tile: Diff | History | Preview tabs. Switching hides, never destroys (SPEC §6). */
+/** Right side of a tile: Diff | History | Files | Preview tabs. Switching hides, never destroys (SPEC §6). */
 export function PreviewPane({ sessionId, port, link }: Props) {
   const [tab, setTab] = useState<Tab>("diff");
   const state = usePreviewState(sessionId);
@@ -60,7 +61,7 @@ export function PreviewPane({ sessionId, port, link }: Props) {
   return (
     <div className="tile-preview" data-testid="preview-pane" data-tab={tab}>
       <div className="preview-tabs" role="tablist">
-        {(["diff", "history", "preview"] as const).map((t) => (
+        {(["diff", "history", "files", "preview"] as const).map((t) => (
           <button
             key={t}
             type="button"
@@ -77,6 +78,7 @@ export function PreviewPane({ sessionId, port, link }: Props) {
       <div className="preview-body">
         <DiffView sessionId={sessionId} active={tab === "diff"} />
         <HistoryView sessionId={sessionId} active={tab === "history"} />
+        <FilesView sessionId={sessionId} active={tab === "files"} onLink={(url, external) => (external ? void api.openInBrowser(url) : void go(url))} />
         <div className="browser" hidden={tab !== "preview"} data-testid="browser">
           <form className="browser-bar" onSubmit={submit}>
             <button type="button" className="chip" disabled={!state?.canGoBack} onClick={() => api.back(sessionId)} title="Back" data-testid="browser-back">

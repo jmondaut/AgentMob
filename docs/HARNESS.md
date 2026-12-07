@@ -11,7 +11,7 @@ wrong (logged in `.artifacts/harness-log.jsonl`).
 | `CLAUDE.md` | context | Stack, architecture rules, security invariants, workflow |
 | `docs/SPEC.md` | context | Product decisions — source of truth |
 | `docs/ROADMAP.md` | context | Iterations with status + "Done when" criteria |
-| `SessionStart` → `session-start.mjs` | hook | Prints current iteration, progress and pending friction at session start |
+| `SessionStart` → `session-start.mjs` | hook | Prints current iteration, progress and pending friction at session start; says `npm ci` when `node_modules` is missing (fresh worktree) |
 | `PreToolUse` → `guard.mjs` | hook | Blocks edits that break Electron security invariants; blocks raw U+00A0 in source writes; blocks `tmux` commands not on an `agentmob*` socket (heredoc bodies and quoted strings count as data unless a shell runs them; `tmux -V` allowed) |
 | `PostToolUse` → `typecheck-on-edit.mjs` | hook | Typechecks after each TS edit, reports errors to Claude (an identical error list within 2 min is summarised in one line) |
 | `PostToolUseFailure` → `friction-log.mjs` | hook | Logs failed tool calls for the retro |
@@ -102,3 +102,8 @@ wrong (logged in `.artifacts/harness-log.jsonl`).
   moved from the shared `.claude/settings.json` to the owner's git-ignored
   `.claude/settings.local.json`; deny rules and hooks stay shared — because anyone
   cloning the public repo would otherwise run a branch's `npm run *` without a prompt.
+- v16 — iter-21 — session-start says "run `npm ci`" when `node_modules` is missing
+  (check-hooks cases can now set the project dir and expect stdout) — because a fresh
+  worktree's first edit failed the typecheck hook with a cryptic TS2688. CLAUDE.md:
+  the smoke-test API tripwire and "find the e2e session by branch" — because each cost
+  a full e2e cycle this iteration.

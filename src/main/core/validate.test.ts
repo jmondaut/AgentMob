@@ -35,6 +35,7 @@ describe("parseTerminalOpen", () => {
   });
   it("accepts extra terminals term-1…6 only", () => {
     expect(parseTerminalOpen({ sessionId: "0123456789", pane: "term-2", cols: 80, rows: 24 }).ok).toBe(true);
+    expect(parseTerminalOpen({ sessionId: "0123456789", pane: "files", cols: 80, rows: 24 }).ok).toBe(true);
     for (const pane of ["term-0", "term-7", "term-", "term-1; rm", "term-01"]) {
       expect(parseTerminalOpen({ sessionId: "0123456789", pane, cols: 80, rows: 24 }).ok).toBe(false);
     }

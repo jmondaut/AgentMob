@@ -113,9 +113,15 @@ pane is running (Stop is then disabled).
   what would be lost; optionally the branch (if merged) and the browser storage.
 
 ## 6. Preview pane
-- Tabs at the top: **Diff | History | Preview**. Switching hides, never destroys.
+- Tabs at the top: **Diff | History | Files | Preview**. Switching hides, never destroys.
 - **Diff**: `git diff` of the worktree against its base branch, Monaco diff editor,
-  refreshed live when files change.
+  refreshed live when files change — without moving the view: the file being read
+  keeps its scroll position while the agent writes.
+- **Files**: not a tree, not an IDE. A search box: typing part of a file name suggests
+  matching worktree files (tracked, or new and not ignored), ↑/↓ choose, Enter opens
+  the file in **vim** in a terminal under the box, to read and edit it. Picking another
+  file while vim is open switches file there (unsaved changes ask first); quitting vim
+  brings the search box back. vim runs in tmux like every pane.
 - **History**: read-only `git log` of the worktree's HEAD (latest 300), commits made on
   the branch since it left its base highlighted; a commit shows its message, author,
   date, files and a Monaco diff of each against its first parent. Live.
@@ -207,3 +213,5 @@ macOS on Apple Silicon (13+). Node via nvm. tmux available.
   git runs while polling (filters…) asks first; deleting ignored files is confirmed
   natively by main;
   SECURITY.md added (private reporting, trust model, known limits).
+- 2026-12-07 — user (iter 21): the Diff tab no longer jumps to the top on refresh; a
+  Files tab finds a file by name (suggestions, ↑/↓, Enter) and opens it in vim.

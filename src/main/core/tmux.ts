@@ -73,6 +73,19 @@ export function sendKeysArgs(socket: string, sessionName: string, text: string):
   ];
 }
 
+/**
+ * Runs an Ex command line in a vim in the session's pane: CTRL-\ CTRL-N first (Normal
+ * mode from any mode: Insert, Visual, a half-typed `:`), then `line` typed literally, Enter.
+ */
+export function vimCommandArgs(socket: string, sessionName: string, line: string): string[][] {
+  const target = `=${sessionName}:`;
+  return [
+    ["-L", socket, "send-keys", "-t", target, "C-\\", "C-n"],
+    ["-L", socket, "send-keys", "-t", target, "-l", "--", line],
+    ["-L", socket, "send-keys", "-t", target, "Enter"],
+  ];
+}
+
 /** The foreground command of a session's active pane (e.g. `bash`, `node`). */
 export function paneCommandArgs(socket: string, sessionName: string): string[] {
   return ["-L", socket, "display-message", "-p", "-t", `=${sessionName}:`, "#{pane_current_command}"];

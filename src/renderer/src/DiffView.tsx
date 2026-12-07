@@ -43,7 +43,9 @@ export function DiffView({ sessionId, active }: { readonly sessionId: string; re
     if (!current) return;
     void window.agentmob.diff.file(sessionId, current).then((res) => {
       if (!live) return;
-      if (res.ok) setFile(res.value);
+      // Any write in the worktree refreshes the diff: a file that didn't change keeps
+      // its object, so the editor isn't touched (and doesn't jump back to the top).
+      if (res.ok) setFile((prev) => (prev && sameFileDiff(prev, res.value) ? prev : res.value));
       else setError(res.error);
     });
     return () => {
@@ -112,6 +114,10 @@ export function DiffView({ sessionId, active }: { readonly sessionId: string; re
       </div>
     </div>
   );
+}
+
+function sameFileDiff(a: FileDiff, b: FileDiff): boolean {
+  return a.path === b.path && a.skipped === b.skipped && a.original === b.original && a.modified === b.modified;
 }
 
 /** What the list is compared with, in words (SPEC §6). */

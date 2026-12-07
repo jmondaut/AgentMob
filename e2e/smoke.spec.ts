@@ -47,7 +47,7 @@ test("renderer sees only the typed window.agentmob API, no Node", async () => {
     };
   });
   // Tripwire: any new top-level API must be added here on purpose.
-  expect(seen.keys).toEqual(["accounts", "agents", "diff", "extras", "history", "hooks", "layout", "platform", "preview", "repos", "sessions", "state", "status", "terminals", "versions"]);
+  expect(seen.keys).toEqual(["accounts", "agents", "diff", "extras", "files", "history", "hooks", "layout", "platform", "preview", "repos", "sessions", "state", "status", "terminals", "versions"]);
   expect(seen.electron).toMatch(/^\d+\.\d+\.\d+/);
   expect(seen.app).toBe((JSON.parse(readFileSync(join(__dirname, "..", "package.json"), "utf8")) as { version: string }).version);
   expect(seen.frozen).toBe(true);

@@ -4,7 +4,8 @@
 // /harness-retro after changing a hook. Restores the friction log afterwards so
 // the self-test's own blocks don't count as friction.
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -18,9 +19,13 @@ const BAD = "nodeIntegration" + ": true";
 const src = (f) => join(root, "src", f);
 const bash = (command) => ({ tool_name: "Bash", tool_input: { command } });
 
-/** [hook, description, payload, expected exit] */
+// A project dir without node_modules (a fresh worktree).
+const bare = mkdtempSync(join(tmpdir(), "agentmob-hooks-"));
+
+/** [hook, description, payload, expected exit, { projectDir?, stdout? (substring) }] */
 const cases = [
   ["session-start", "prints status", {}, 0],
+  ["session-start", "says npm ci when node_modules is missing", {}, 0, { projectDir: bare, stdout: "npm ci" }],
   ["guard", "safe TS edit", { tool_name: "Write", tool_input: { file_path: src("x.ts"), content: "const a = 1;" } }, 0],
   ["guard", "unsafe TS edit", { tool_name: "Write", tool_input: { file_path: src("x.ts"), content: `new BrowserWindow({ webPreferences: { ${BAD} } })` } }, 2],
   ["guard", "raw nbsp in a TS file", { tool_name: "Write", tool_input: { file_path: src("x.ts"), content: `const s = "a${String.fromCharCode(0xa0)}b";` } }, 2],
@@ -50,20 +55,21 @@ const cases = [
 const savedLog = existsSync(log) ? readFileSync(log, "utf8") : null;
 let failed = 0;
 try {
-  for (const [hook, what, payload, want] of cases) {
+  for (const [hook, what, payload, want, opts = {}] of cases) {
     const t = Date.now();
     const r = spawnSync("node", [join(hooks, `${hook}.mjs`)], {
       input: JSON.stringify(payload),
-      env: { ...process.env, CLAUDE_PROJECT_DIR: root },
+      env: { ...process.env, CLAUDE_PROJECT_DIR: opts.projectDir ?? root },
       encoding: "utf8",
       timeout: 170_000,
     });
-    const ok = r.status === want;
+    const ok = r.status === want && (!opts.stdout || (r.stdout ?? "").includes(opts.stdout));
     if (!ok) failed++;
     const note = ok ? "" : `  ${(r.stderr || r.stdout || "").trim().split("\n")[0]?.slice(0, 120) ?? ""}`;
     console.log(`${ok ? "✓" : "✗"} ${hook}: ${what} → exit ${r.status} (want ${want}, ${Date.now() - t} ms)${note}`);
   }
 } finally {
+  rmSync(bare, { recursive: true, force: true });
   if (savedLog === null) rmSync(log, { force: true });
   else writeFileSync(log, savedLog);
 }

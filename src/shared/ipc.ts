@@ -29,6 +29,8 @@ export const IPC = {
   accountsCancelLogin: "accounts:cancel-login",
   accountsLogout: "accounts:logout",
   agentsSave: "agents:save",
+  filesList: "files:list",
+  filesOpen: "files:open",
   diffWatch: "diff:watch",
   diffUnwatch: "diff:unwatch",
   diffFile: "diff:file",

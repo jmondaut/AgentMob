@@ -136,6 +136,8 @@ export class Removal {
             const wasRunning = (await Promise.all(names.map((n) => this.tmux.hasSession(n)))).some(Boolean);
             for (const n of names) await this.tmux.killSession(n);
             const extraCount = await this.extras.killAll(s.id);
+            // The Files tab's vim (only while a file is open there).
+            await this.tmux.killSession(tmuxSessionName(s.id, "files"));
             this.sessions.setVisible(s.id, false);
             this.previews.close(s.id);
             done.push(

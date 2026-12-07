@@ -12,6 +12,7 @@ import {
   detachedArgs,
   paneCommandArgs,
   sendKeysArgs,
+  vimCommandArgs,
   clientEnv,
   hasSessionArgs,
   TMUX_CONFIG,
@@ -92,6 +93,11 @@ export class TmuxHost {
 
   async sendKeys(sessionName: string, text: string): Promise<void> {
     for (const args of sendKeysArgs(this.socket, sessionName, text)) await this.run(args);
+  }
+
+  /** Runs an Ex command line in the vim running in the session's pane. */
+  async vimCommand(sessionName: string, line: string): Promise<void> {
+    for (const args of vimCommandArgs(this.socket, sessionName, line)) await this.run(args);
   }
 
   attach(spec: Omit<AttachSpec, "socket" | "configPath">, cols: number, rows: number): pty.IPty {

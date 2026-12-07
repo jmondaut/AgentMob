@@ -189,6 +189,16 @@ temp home, profile and tmux folder and launchd's PATH, a session's shell runs a 
 and the login shell's PATH reaches tmux. README explains building it yourself and
 signing.
 
+## Iteration 21 — Steady diff, Files tab  · status: done
+The Diff tab keeps its scroll while files change; a Files tab finds a worktree file by
+typing part of its name and opens it in vim. Details: docs/iterations/21-files-tab.md.
+**Done when:** e2e round11.spec: a diff scrolled down stays put when another file
+changes and when the file itself grows (fails without the fix); typing suggests files
+best-first, ↑/↓ select, Enter opens vim on it; edits saved from vim reach the file and
+no swap file appears in the worktree; picking another file with unsaved changes asks;
+ignored files and paths outside the worktree can't be opened; vim survives a reload and
+`:q` brings back the focused search box.
+
 ## Planned (not scheduled) — per-repo coordinator
 An agent per repo, woken by finished / asked-question triggers, drafting replies the
 user approves (auto mode optional). Decisions and scope: docs/plans/coordinator.md.
@@ -200,4 +210,4 @@ tooling (re-check when a fixed version ships) · pty output flow control
 (pause node-pty when the renderer falls behind) · "Uninstall status hook" button
 (`uninstallHooks` exists) · nicer rendering of new files in the Diff tab · show OSC 8 link targets on hover ·
 rename / maximise extra terminals, show their running command, ⌘T for a new one · downloads from previews (blocked for now) · Notifications for waiting sessions · PR/CI status via `gh` · bulk cleanup of
-ended sessions · "Reveal in Finder" for saved terminal history · command palette · Copilot CLI hooks if supported.
+ended sessions · "Reveal in Finder" for saved terminal history · command palette · ⌘P to focus the Files search · open a Diff-tab file in vim · Copilot CLI hooks if supported.

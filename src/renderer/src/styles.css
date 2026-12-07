@@ -250,6 +250,47 @@ button { font: inherit; color: inherit; }
 .diff-editor { position: absolute; inset: 0; }
 .diff-skipped { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); z-index: 1; background: var(--bg); }
 
+/* Files tab: search box with suggestions over vim (SPEC §6) */
+.files-view { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.files-search { position: relative; padding: 4px 6px; border-bottom: 1px solid var(--border); }
+.files-input {
+  width: 100%;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 3px 6px;
+}
+.files-input:focus { outline: none; border-color: var(--accent); }
+.files-list {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: calc(100% - 2px);
+  z-index: 5;
+  max-height: min(320px, 60vh);
+  overflow: auto;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.45);
+  padding: 2px 0;
+  font-family: Menlo, "SF Mono", Monaco, monospace;
+  font-size: 12px;
+}
+.files-option { padding: 2px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.files-option-selected { background: #2a3550; }
+.files-dir { color: var(--muted); }
+.files-name { color: var(--text); }
+.files-hit { color: #e3b341; font-weight: 600; }
+.files-none { padding: 2px 8px; color: var(--muted); }
+.files-error { padding: 3px 8px; color: var(--danger); font-size: 12px; }
+.files-body { flex: 1; display: flex; min-width: 0; min-height: 0; }
+.files-body > .pane { flex: 1; }
+.files-count { display: inline-block; margin-top: 6px; font-size: 11px; }
+
 /* Dialog */
 .dialog-backdrop {
   position: fixed;

@@ -23,6 +23,8 @@ import type { Accounts } from "./accounts";
 import type { HookInstaller } from "./hookInstaller";
 import { isSafeRelativePath } from "./core/diff";
 import type { Extras } from "./extras";
+import type { FileBrowser } from "./files";
+import { isOfferablePath } from "./core/files";
 import type { Removal } from "./removal";
 import type { Sessions } from "./sessions";
 import type { StatusTracker } from "./statusTracker";
@@ -34,6 +36,7 @@ interface Deps {
   readonly sessions: Sessions;
   readonly terminals: Terminals;
   readonly extras: Extras;
+  readonly files: FileBrowser;
   readonly status: StatusTracker;
   /** The status-hook installer for a Claude agent's account (no id: the default account). */
   readonly accounts: Accounts;
@@ -58,7 +61,7 @@ const lstatExists = (p: string): boolean => {
 };
 
 export function registerIpc(deps: Deps): void {
-  const { sessions, terminals, extras, status, accounts, hooksFor, diff, history, preview, removal } = deps;
+  const { sessions, terminals, extras, files, status, accounts, hooksFor, diff, history, preview, removal } = deps;
 
   const trusted = (e: IpcMainEvent | IpcMainInvokeEvent): boolean => {
     const win = deps.getWindow();
@@ -344,6 +347,17 @@ export function registerIpc(deps: Deps): void {
   handle(IPC.historyFile, (_e, id, hash, path) => {
     const session = isSessionId(id) ? sessions.get(id) : undefined;
     return session && isCommitHash(hash) && isSafeRelativePath(path) ? history.file(session, hash, path) : fail("bad request");
+  });
+
+  // Files tab: list the worktree's files, open one in vim (SPEC §6).
+  handle(IPC.filesList, (_e, id) => {
+    const session = isSessionId(id) ? sessions.get(id) : undefined;
+    return session ? files.list(session) : fail("unknown session");
+  });
+  handle(IPC.filesOpen, (_e, id, path) => {
+    const session = isSessionId(id) ? sessions.get(id) : undefined;
+    if (!session || !isOfferablePath(path)) return fail("bad request");
+    return files.open(session, path);
   });
 
   handle(IPC.diffWatch, (e, id) => {

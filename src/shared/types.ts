@@ -8,7 +8,9 @@ export type AgentKind = string;
 export type PaneKind = "agent" | "shell";
 /** An extra terminal of a session (SPEC §3): `term-<n>`, n = 1…MAX_EXTRA_TERMINALS. */
 export type ExtraPane = `term-${number}`;
-export type PaneId = PaneKind | ExtraPane;
+/** The Files tab's editor (SPEC §6): vim on the file picked there, while it runs. */
+export type FilesPane = "files";
+export type PaneId = PaneKind | ExtraPane | FilesPane;
 /** At most this many extra terminals per session. */
 export const MAX_EXTRA_TERMINALS = 6;
 /** "stopped": neither the agent nor the shell pane is running (nothing to stop). */
@@ -274,6 +276,15 @@ export interface CommitDetail {
   readonly truncated: boolean;
 }
 
+/** Files tab: the worktree's files (tracked, plus new ones not ignored). */
+export interface FileList {
+  readonly files: readonly string[];
+  /** Only the first files are listed (very big worktree). */
+  readonly truncated: boolean;
+  /** vim is running in the Files tab (it survives an app restart). */
+  readonly editorOpen: boolean;
+}
+
 /** The API the preload script exposes as `window.agentmob`. Small and typed on purpose. */
 export interface AgentmobApi {
   readonly platform: string;
@@ -348,6 +359,11 @@ export interface AgentmobApi {
   readonly agents: {
     /** Replaces the agent list (validated in main). Built-ins can't be removed. */
     save(agents: readonly AgentConfig[]): Promise<Result<null>>;
+  };
+  readonly files: {
+    list(sessionId: string): Promise<Result<FileList>>;
+    /** Opens one of the listed files in the Files tab's vim (started if needed). */
+    open(sessionId: string, path: string): Promise<Result<null>>;
   };
   readonly diff: {
     /** Starts watching a session's worktree; resolves to the current summary. */

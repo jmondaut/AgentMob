@@ -38,6 +38,9 @@ see "Harness evolution" below.
   with "no matches found" before the command runs.
 - Preview views are native layers: `page.screenshot()` can't see them. Use
   `screenshotWithViews()` / `previewInfo()` from `e2e/helpers.ts`.
+- New top-level `window.agentmob` API → add its key to the tripwire list in
+  `e2e/smoke.spec.ts`. In e2e, `state.sessions` also holds the repo's own folder
+  (`main`): find a test's session by branch, not `sessions[0]`.
 
 ## Architecture rules
 - `src/main/` owns everything privileged: pty/tmux, git, filesystem, web views, the
